@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -6,27 +7,25 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
-        Schema::create('notifikasi', function (Blueprint $t) {
-            $t->id('id_notif');
-            $t->foreignId('id_user')->constrained('user', 'id_user')->cascadeOnDelete();
-            $t->enum('jenis', ['Selesai', 'Pending', 'Gagal']);
-            $t->string('judul');
-            $t->text('isi');
-            $t->boolean('status_baca')->default(false);
-            $t->timestamp('waktu')->useCurrent();
+        Schema::create('notifikasi', function (Blueprint $table) {
+            $table->id('id_notif');
+            $table->unsignedInteger('user_id');
+            $table->string('jenis', 50);
+            $table->string('judul');
+            $table->text('isi');
+            $table->boolean('status_baca')->default(false);
+            $table->timestamp('waktu')->useCurrent();
+            $table->foreign('user_id')
+                ->references('user_id')
+                ->on('pengemudi')
+                ->cascadeOnDelete();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::dropIfExists('notifikasis');
+        Schema::dropIfExists('notifikasi');
     }
 };

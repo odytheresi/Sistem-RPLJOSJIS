@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -11,7 +12,6 @@
             background: #f4f6f9;
             padding: 30px;
         }
-
         .container {
             max-width: 600px;
             margin: auto;
@@ -20,18 +20,15 @@
             border-radius: 12px;
             box-shadow: 0 2px 10px rgba(0,0,0,0.08);
         }
-
         h2 {
             margin-top: 0;
         }
-
         label {
             display: block;
             margin-top: 15px;
             margin-bottom: 6px;
             font-weight: bold;
         }
-
         input {
             width: 100%;
             box-sizing: border-box;
@@ -39,7 +36,23 @@
             border: 1px solid #d1d5db;
             border-radius: 6px;
         }
-
+        .connector-option {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px;
+            margin-top: 8px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+        }
+        .connector-option input {
+            width: auto;
+        }
+        .connector-option label {
+            margin: 0;
+            font-weight: normal;
+            cursor: pointer;
+        }
         .button {
             display: inline-block;
             padding: 11px 15px;
@@ -51,31 +64,29 @@
             text-decoration: none;
             font-size: 14px;
         }
-
         .save {
             background: #2563eb;
         }
-
         .back {
             background: #6b7280;
         }
-
         .error {
             color: #b91c1c;
             font-size: 13px;
             margin-top: 5px;
         }
+        .help {
+            color: #6b7280;
+            font-size: 13px;
+            margin-top: 5px;
+        }
     </style>
 </head>
-
 <body>
 <div class="container">
-
     <h2>Tambah Kendaraan</h2>
-
     <form action="{{ route('pengemudi.kendaraan.store') }}" method="POST">
         @csrf
-
         <label>Nomor Plat</label>
         <input type="text" name="no_plat"
                value="{{ old('no_plat') }}"
@@ -84,7 +95,6 @@
         @error('no_plat')
             <div class="error">{{ $message }}</div>
         @enderror
-
         <label>Merk Kendaraan</label>
         <input type="text" name="merk"
                value="{{ old('merk') }}"
@@ -93,7 +103,6 @@
         @error('merk')
             <div class="error">{{ $message }}</div>
         @enderror
-
         <label>Model Kendaraan</label>
         <input type="text" name="model"
                value="{{ old('model') }}"
@@ -102,7 +111,6 @@
         @error('model')
             <div class="error">{{ $message }}</div>
         @enderror
-
         <label>Kapasitas Baterai (kWh)</label>
         <input type="number" name="kapasitas_baterai"
                value="{{ old('kapasitas_baterai') }}"
@@ -111,17 +119,35 @@
         @error('kapasitas_baterai')
             <div class="error">{{ $message }}</div>
         @enderror
-
+        <label>Tipe Konektor Kendaraan</label>
+        <p class="help">Pilih tipe konektor yang didukung kendaraan kamu.</p>
+        @foreach ($tipeKonektors as $konektor)
+            <div class="connector-option">
+                <input type="checkbox"
+                       id="konektor_{{ $konektor->id_konektor }}"
+                       name="tipe_konektor[]"
+                       value="{{ $konektor->id_konektor }}"
+                       {{ in_array($konektor->id_konektor, old('tipe_konektor', [])) ? 'checked' : '' }}>
+                <label for="konektor_{{ $konektor->id_konektor }}">
+                    {{ $konektor->nm_konektor }}
+                    ({{ $konektor->jenis_charging }})
+                </label>
+            </div>
+        @endforeach
+        @error('tipe_konektor')
+            <div class="error">{{ $message }}</div>
+        @enderror
+        @error('tipe_konektor.*')
+            <div class="error">{{ $message }}</div>
+        @enderror
         <button type="submit" class="button save">
             Simpan Kendaraan
         </button>
-
         <a href="{{ route('pengemudi.kendaraan.index') }}"
-           class="button back">
-            Batal
+            class="button back">
+            Kembali
         </a>
     </form>
-
 </div>
 </body>
 </html>

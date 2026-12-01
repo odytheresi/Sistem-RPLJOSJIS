@@ -16,7 +16,6 @@ class PengemudiAuthController extends Controller
     {
         return view('pengemudi.register');
     }
-
     public function showLogin()
     {
         return view('pengemudi.login');

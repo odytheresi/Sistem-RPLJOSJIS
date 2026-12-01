@@ -28,4 +28,14 @@ class Kendaraan extends Model
             'user_id'
         );
     }
+
+    public function tipeKonektors()
+    {
+        return $this->belongsToMany(
+            TipeKonektor::class,
+            'kendaraan_tipe_konektor',
+            'id_kendaraan',
+            'id_konektor'
+        );
+    }
 }

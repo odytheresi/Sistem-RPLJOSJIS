@@ -11,32 +11,27 @@
             box-sizing: border-box;
             font-family: Arial, sans-serif;
         }
-
         body {
             margin: 0;
             padding: 30px;
             background: #f1f5f9;
             color: #1e293b;
         }
-
         .container {
             max-width: 850px;
             margin: auto;
         }
-
         .header {
             display: flex;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 25px;
         }
-
         .back {
             text-decoration: none;
             color: #2563eb;
             font-weight: bold;
         }
-
         .card {
             background: white;
             padding: 25px;
@@ -44,24 +39,20 @@
             margin-bottom: 20px;
             box-shadow: 0 3px 12px rgba(0,0,0,.05);
         }
-
         h2 {
             margin-top: 0;
         }
-
         .detail {
             display: flex;
             justify-content: space-between;
             padding: 12px 0;
             border-bottom: 1px solid #e2e8f0;
         }
-
         .total {
             color: #16a34a;
             font-size: 23px;
             font-weight: bold;
         }
-
         select {
             width: 100%;
             padding: 13px;
@@ -69,7 +60,6 @@
             border-radius: 8px;
             margin-top: 10px;
         }
-
         button {
             width: 100%;
             padding: 14px;
@@ -82,11 +72,9 @@
             font-size: 15px;
             font-weight: bold;
         }
-
         button:hover {
             background: #1d4ed8;
         }
-
         .success {
             background: #dcfce7;
             color: #166534;
@@ -94,12 +82,10 @@
             border-radius: 8px;
             margin-bottom: 20px;
         }
-
         .error {
             color: #dc2626;
             margin-top: 10px;
         }
-
         .empty {
             text-align: center;
             color: #64748b;
@@ -107,25 +93,19 @@
         }
     </style>
 </head>
-
 <body>
-
 <div class="container">
-
     <div class="header">
         <h2>Pembayaran Charging</h2>
-
-        <a href="{{ route('pengemudi.dashboard') }}" class="back">
-            ← Kembali ke Dashboard
+        <a href="{{ route('pengemudi.charging.index') }}" class="back">
+            Kembali
         </a>
     </div>
-
     @if(session('success'))
         <div class="success">
             {{ session('success') }}
         </div>
     @endif
-
     @if($errors->any())
         <div class="error">
             @foreach($errors->all() as $error)
@@ -133,42 +113,39 @@
             @endforeach
         </div>
     @endif
-
-    @forelse($transaksi as $item)
+    @if($transaksi)
         <div class="card">
             <h2>Rincian Tagihan</h2>
             <div class="detail">
                 <span>Nomor Transaksi</span>
-                <strong>{{ $item->id_transaksi }}</strong>
+                <strong>{{ $transaksi->id_transaksi }}</strong>
             </div>
             <div class="detail">
                 <span>Nomor Sesi</span>
-                <strong>{{ $item->id_sesi }}</strong>
+                <strong>{{ $transaksi->id_sesi }}</strong>
             </div>
             <div class="detail">
                 <span>Energi Digunakan</span>
-                <strong>{{ number_format($item->energi_pakai, 2, ',', '.') }} kWh</strong>
+                <strong>{{ number_format($transaksi->energi_pakai, 2, ',', '.') }} kWh</strong>
             </div>
             <div class="detail">
                 <span>Durasi Charging</span>
-                <strong>{{ $item->durasi }} menit</strong>
+                <strong>{{ $transaksi->durasi }} menit</strong>
             </div>
             <div class="detail">
                 <span>Status Pembayaran</span>
-                <strong>{{ ucfirst($item->status_byr) }}</strong>
+                <strong>{{ ucfirst($transaksi->status_byr) }}</strong>
             </div>
             <div class="detail">
                 <span>Total Pembayaran</span>
                 <span class="total">
-                    Rp {{ number_format($item->jumlah, 0, ',', '.') }}
+                    Rp {{ number_format($transaksi->jumlah, 0, ',', '.') }}
                 </span>
             </div>
-            <form action="{{ route('pengemudi.pembayaran.bayar', $item->id_transaksi) }}"
+            <form action="{{ route('pengemudi.pembayaran.bayar', $transaksi->id_transaksi) }}"
                   method="POST">
-
                 @csrf
                 <label><strong>Pilih Metode Pembayaran</strong></label>
-
                 <select name="mtd_bayar" required>
                     <option value="">-- Pilih Metode Pembayaran --</option>
                     <option value="Transfer Bank">Transfer Bank</option>
@@ -176,19 +153,19 @@
                     <option value="OVO">OVO</option>
                     <option value="GoPay">GoPay</option>
                     <option value="Tunai">Tunai melalui Operator</option>
+                    <option value="QRIS">QRIS</option>
                 </select>
-
                 <button type="submit">
                     Bayar Sekarang
                 </button>
             </form>
         </div>
-    @empty
-        <div class="card empty">
-            <h3>Tidak Ada Tagihan</h3>
-            <p>Belum ada transaksi charging yang menunggu pembayaran.</p>
+    @else
+        <div class="empty">
+            Belum ada pembayaran.
         </div>
-    @endforelse
+    @endif
 </div>
+@include('pengemudi.partials.bottom-nav')
 </body>
 </html>

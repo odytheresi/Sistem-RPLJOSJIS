@@ -3,35 +3,34 @@
 namespace App\Http\Controllers\Pengemudi;
 
 use App\Models\Kendaraan;
+use App\Models\TipeKonektor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\Controller;
 
 class KendaraanController extends Controller
 {
-    // Menampilkan daftar kendaraan milik pengemudi
+    // Menampilkan daftar kendaraan
     public function index()
     {
         $pengemudi = Auth::guard('pengemudi')->user();
 
-        $kendaraans = Kendaraan::where(
-            'user_id',
-            $pengemudi->user_id
-        )->get();
+        $kendaraans = Kendaraan::with('tipeKonektors')
+            ->where('user_id', $pengemudi->user_id)
+            ->get();
 
-        return view(
-            'kendaraan.index',
-            compact('kendaraans')
-        );
+        return view('kendaraan.index', compact('kendaraans'));
     }
 
-    // Menampilkan form tambah kendaraan
+    // Form tambah kendaraan
     public function create()
     {
-        return view('kendaraan.create');
+        $tipeKonektors = TipeKonektor::all();
+
+        return view('kendaraan.create', compact('tipeKonektors'));
     }
 
-    // Menyimpan kendaraan baru
+    // Menyimpan kendaraan
     public function store(Request $request)
     {
         $request->validate([
@@ -39,56 +38,58 @@ class KendaraanController extends Controller
             'merk' => 'required|string|max:50',
             'model' => 'required|string|max:50',
             'kapasitas_baterai' => 'required|numeric|min:0.01|max:999999.99',
+            'tipe_konektor' => 'required|array|min:1',
+            'tipe_konektor.*' => 'required|integer|distinct|exists:tipe_konektor,id_konektor',
         ]);
-
         $pengemudi = Auth::guard('pengemudi')->user();
-
-        Kendaraan::create([
+        $kendaraan = Kendaraan::create([
             'user_id' => $pengemudi->user_id,
             'no_plat' => $request->no_plat,
             'merk' => $request->merk,
             'model' => $request->model,
             'kapasitas_baterai' => $request->kapasitas_baterai,
         ]);
-
+        $kendaraan->tipeKonektors()->sync($request->tipe_konektor);
         return redirect()
             ->route('pengemudi.kendaraan.index')
             ->with('success', 'Kendaraan berhasil ditambahkan.');
     }
 
-    // Menampilkan form edit kendaraan
+    // Form edit kendaraan
     public function edit($id)
     {
         $pengemudi = Auth::guard('pengemudi')->user();
-
-        $kendaraan = Kendaraan::where('user_id', $pengemudi->user_id)
+        $kendaraan = Kendaraan::with('tipeKonektors')
+            ->where('user_id', $pengemudi->user_id)
             ->findOrFail($id);
-
-        return view('kendaraan.edit', compact('kendaraan'));
+        $tipeKonektors = TipeKonektor::all();
+        return view(
+            'kendaraan.edit',
+            compact('kendaraan', 'tipeKonektors')
+        );
     }
 
-    // Menyimpan perubahan kendaraan
+    // Memperbarui kendaraan
     public function update(Request $request, $id)
     {
         $pengemudi = Auth::guard('pengemudi')->user();
-
         $kendaraan = Kendaraan::where('user_id', $pengemudi->user_id)
             ->findOrFail($id);
-
         $request->validate([
             'no_plat' => 'required|string|max:15|unique:kendaraans,no_plat,' . $kendaraan->id_kendaraan . ',id_kendaraan',
             'merk' => 'required|string|max:50',
             'model' => 'required|string|max:50',
             'kapasitas_baterai' => 'required|numeric|min:0.01|max:999999.99',
+            'tipe_konektor' => 'required|array|min:1',
+            'tipe_konektor.*' => 'required|integer|distinct|exists:tipe_konektor,id_konektor',
         ]);
-
         $kendaraan->update($request->only([
             'no_plat',
             'merk',
             'model',
             'kapasitas_baterai',
         ]));
-
+        $kendaraan->tipeKonektors()->sync($request->tipe_konektor);
         return redirect()
             ->route('pengemudi.kendaraan.index')
             ->with('success', 'Kendaraan berhasil diperbarui.');
@@ -98,12 +99,9 @@ class KendaraanController extends Controller
     public function destroy($id)
     {
         $pengemudi = Auth::guard('pengemudi')->user();
-
         $kendaraan = Kendaraan::where('user_id', $pengemudi->user_id)
             ->findOrFail($id);
-
         $kendaraan->delete();
-
         return redirect()
             ->route('pengemudi.kendaraan.index')
             ->with('success', 'Kendaraan berhasil dihapus.');
