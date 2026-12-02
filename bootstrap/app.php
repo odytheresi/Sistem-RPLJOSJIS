@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'akses' => \App\Http\Middleware\CekHakAkses::class,
             'sesi.aktif' => \App\Http\Middleware\SesiAktif::class,
             'cekrole' => \App\Http\Middleware\CekRole::class,
+            'pengemudi.auth' => \App\Http\Middleware\PengemudiAuth::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
