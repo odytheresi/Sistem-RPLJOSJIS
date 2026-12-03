@@ -2,44 +2,54 @@
 
 namespace App\Models;
 
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class Pengemudi extends Authenticatable
+/**
+ * Profil pengemudi. Akun login ada di tabel `user` (role pengemudi),
+ * model ini hanya menyimpan data profil dan terhubung lewat user_id.
+ */
+class Pengemudi extends Model
 {
-    use Notifiable;
     protected $table = 'pengemudi';
-    protected $primaryKey = 'id_user';
-    public $incrementing = true;
-    protected $keyType = 'int';
-    public $timestamps = false;
+    protected $primaryKey = 'id_pengemudi';
+
+    // Tabel punya created_at & updated_at, jadi timestamps dibiarkan aktif.
 
     protected $fillable = [
-        'id_role',
-        'nma_user',
+        'id_user',
+        'nama_pengemudi',
         'no_hp',
-        'email',
-        'pass',
-        'status',
+        'no_sim',
     ];
 
-    protected $hidden = [
-        'pass',
-    ];
-
-    /**
-     * Kolom password yang digunakan Laravel untuk autentikasi.
-     */
-    public function getAuthPassword()
+    public function user(): BelongsTo
     {
-        return $this->pass;
+        return $this->belongsTo(User::class, 'id_user', 'id_user');
     }
 
-    /**
-     * Relasi ke kendaraan milik pengemudi.
-     */
-    public function kendaraan()
+    public function kendaraan(): HasMany
     {
-        return $this->hasMany(kendaraan::class, 'id_user', 'id_user');
+        return $this->hasMany(Kendaraan::class, 'id_pengemudi', 'id_pengemudi');
+    }
+
+    public function keluhan(): HasMany
+    {
+        return $this->hasMany(Keluhan::class, 'id_pengemudi', 'id_pengemudi');
+    }
+
+    /*
+     * Kompatibilitas sementara dengan view buatan teman yang masih memakai
+     * $pengemudi->nma_user dan $pengemudi->email. Hapus kalau view sudah diganti.
+     */
+    public function getNmaUserAttribute(): ?string
+    {
+        return $this->nama_pengemudi;
+    }
+
+    public function getEmailAttribute(): ?string
+    {
+        return $this->user?->identifier;
     }
 }

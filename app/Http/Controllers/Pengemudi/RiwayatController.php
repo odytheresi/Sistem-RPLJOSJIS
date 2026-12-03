@@ -11,7 +11,7 @@ class RiwayatController extends Controller
 {
     public function index()
     {
-        $userId = Auth::guard('pengemudi')->id();
+        $userId = Auth::id();
 
         // Mengambil riwayat charging
         $riwayat = DB::table('sesi_charger as s')

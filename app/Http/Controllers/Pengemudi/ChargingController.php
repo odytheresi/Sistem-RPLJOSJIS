@@ -15,9 +15,9 @@ class ChargingController extends Controller
     // ==========================================
     public function index()
     {
-        $userId = Auth::guard('pengemudi')->id();
+        $userId = Auth::id();
         if (!$userId) {
-            return redirect()->route('pengemudi.login');
+            return redirect()->route('login');
         }
 
         // Ambil data kendaraan milik pengemudi
@@ -120,7 +120,7 @@ class ChargingController extends Controller
             'id_charger' => 'required|integer',
             'energi_pakai' => 'required|numeric|min:0.01',
         ]);
-        $userId = Auth::guard('pengemudi')->id();
+        $userId = Auth::id();
 
         // Cek kendaraan milik pengemudi
         $kendaraan = DB::table('kendaraans')
@@ -280,7 +280,7 @@ class ChargingController extends Controller
         $request->validate([
             'energi_terisi' => 'required|numeric|min:0',
         ]);
-        $userId = Auth::guard('pengemudi')->id();
+        $userId = Auth::id();
 
         // Ambil sesi charging yang sedang berlangsung
         $sesi = DB::table('sesi_charger')
@@ -384,7 +384,7 @@ class ChargingController extends Controller
         $request->validate([
             'id_sesi' => 'required|integer',
         ]);
-        $userId = Auth::guard('pengemudi')->id();
+        $userId = Auth::id();
 
         // Pastikan sesi milik pengemudi dan sudah dibayar
         $sesi = DB::table('sesi_charger as s')

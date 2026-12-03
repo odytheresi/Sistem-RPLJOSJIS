@@ -13,9 +13,9 @@ class KendaraanController extends Controller
     // Menampilkan daftar kendaraan
     public function index()
     {
-        $pengemudi = Auth::guard('pengemudi')->user();
+        $pengemudi = Auth::user()->pengemudi;
 
-        $kendaraans = Kendaraan::with('tipeKonektors')
+        $kendaraan = Kendaraan::with('tipeKonektors')
             ->where('id_user', $pengemudi->id_user)
             ->get();
 
@@ -41,7 +41,7 @@ class KendaraanController extends Controller
             'tipe_konektor' => 'required|array|min:1',
             'tipe_konektor.*' => 'required|integer|distinct|exists:tipe_konektor,id_konektor',
         ]);
-        $pengemudi = Auth::guard('pengemudi')->user();
+        $pengemudi = Auth::user()->pengemudi;
         $kendaraan = Kendaraan::create([
             'id_user' => $pengemudi->id_user,
             'no_plat' => $request->no_plat,
@@ -58,7 +58,7 @@ class KendaraanController extends Controller
     // Form edit kendaraan
     public function edit($id)
     {
-        $pengemudi = Auth::guard('pengemudi')->user();
+        $pengemudi = Auth::user()->pengemudi;
         $kendaraan = Kendaraan::with('tipeKonektors')
             ->where('id_user', $pengemudi->id_user)
             ->findOrFail($id);
@@ -72,7 +72,7 @@ class KendaraanController extends Controller
     // Memperbarui kendaraan
     public function update(Request $request, $id)
     {
-        $pengemudi = Auth::guard('pengemudi')->user();
+        $pengemudi = Auth::user()->pengemudi;
         $kendaraan = Kendaraan::where('id_user', $pengemudi->id_user)
             ->findOrFail($id);
         $request->validate([
@@ -98,7 +98,7 @@ class KendaraanController extends Controller
     // Menghapus kendaraan
     public function destroy($id)
     {
-        $pengemudi = Auth::guard('pengemudi')->user();
+        $pengemudi = Auth::user()->pengemudi;
         $kendaraan = Kendaraan::where('id_user', $pengemudi->id_user)
             ->findOrFail($id);
         $kendaraan->delete();

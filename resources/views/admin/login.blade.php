@@ -3,7 +3,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- DIUBAH: tambah meta csrf -->
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Login | EV Charging</title>
 
@@ -32,6 +31,9 @@
 
         /* Alert error */
         .alert-danger { background: rgba(225,147,44,.15); border-color: #E1932C; color: #8a5513; }
+
+        /* Alert sukses (setelah daftar) */
+        .alert-success { background: rgba(61,158,113,.15); border-color: #3D9E71; color: #1f5a40; }
 
         /* Tombol & input */
         .btn-success {
@@ -110,6 +112,13 @@
                             <p class="text-muted">Silakan masuk untuk melanjutkan</p>
                         </div>
 
+                        {{-- Pesan sukses setelah daftar sebagai pengemudi --}}
+                        @if (session('success'))
+                            <div class="alert alert-success" role="alert">
+                                <i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}
+                            </div>
+                        @endif
+
                         <div id="errorMessage" class="alert alert-danger d-none" role="alert">
                             <i class="bi bi-exclamation-circle-fill me-2"></i><span id="errorText"></span>
                         </div>
@@ -118,11 +127,11 @@
                             <div class="card-body p-4">
                                 <form id="loginForm">
                                     <div class="mb-4">
-                                        <label for="username" class="form-label fw-semibold">Username</label>
+                                        <label for="username" class="form-label fw-semibold">Username / Email</label>
                                         <div class="input-group">
                                             <span class="input-group-text bg-white"><i class="bi bi-person"></i></span>
                                             <input type="text" class="form-control" id="username" name="username"
-                                                   placeholder="Masukkan username" autocomplete="username" required>
+                                                   placeholder="Masukkan username atau email" autocomplete="username" required>
                                         </div>
                                     </div>
 
@@ -149,7 +158,7 @@
 
                         <div class="text-center mt-4">
                             <p class="text-muted mb-2">Belum punya akun?</p>
-                            <a href="/register" class="btn btn-outline-success">
+                            <a href="{{ route('pengemudi.register') }}" class="btn btn-outline-success">
                                 <i class="bi bi-person-plus me-2"></i>Daftar sebagai Pengemudi
                             </a>
                         </div>
@@ -176,9 +185,6 @@
     const errorText = document.getElementById('errorText');
     const togglePassword = document.getElementById('togglePassword');
     const passwordIcon = document.getElementById('passwordIcon');
-
-    // DIUBAH: baris "const redirectByRole = { admin: '/admin/dashboard' };" dihapus,
-    // karena tujuan redirect sekarang ditentukan server (data.redirect)
 
     togglePassword.addEventListener('click', function () {
         if (passwordInput.type === 'password') {
@@ -208,7 +214,7 @@
         loginButton.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Memproses...';
 
         try {
-            // DIUBAH: ke /login (web), kirim CSRF token, redirect sesuai role dari server
+            // Kirim ke /login (web) dengan CSRF token; tujuan redirect ditentukan server
             const response = await fetch('/login', {
                 method: 'POST',
                 headers: {
@@ -216,7 +222,7 @@
                     'Accept': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                 },
-                // PENTING: AuthController menggunakan "identifier"
+                // AuthController membaca field "identifier"
                 body: JSON.stringify({ identifier: username, password: password })
             });
 
@@ -226,7 +232,7 @@
                 throw new Error(data.message || 'Username atau password salah.');
             }
 
-            // Token hanya ada untuk admin; operator memakai sesi web
+            // Token hanya ada untuk admin; operator dan pengemudi memakai sesi web
             if (data.token) {
                 localStorage.setItem('token', data.token);
             } else {

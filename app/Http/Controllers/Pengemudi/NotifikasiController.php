@@ -9,7 +9,7 @@ class NotifikasiController extends Controller
     // Menampilkan daftar notifikasi
     public function index()
     {
-        $userId = Auth::guard('pengemudi')->id();
+        $userId = Auth::id();
         $notifikasi = Notifikasi::where('id_user', $userId)
             ->orderByDesc('waktu')
             ->paginate(10);
@@ -25,7 +25,7 @@ class NotifikasiController extends Controller
     // Menandai satu notifikasi sebagai sudah dibaca
     public function baca($id)
     {
-        $userId = Auth::guard('pengemudi')->id();
+        $userId = Auth::id();
         $notifikasi = Notifikasi::where('id_user', $userId)
             ->where('id_notif', $id)
             ->firstOrFail();
@@ -38,7 +38,7 @@ class NotifikasiController extends Controller
     // Menandai semua notifikasi sebagai sudah dibaca
     public function bacaSemua()
     {
-        $userId = Auth::guard('pengemudi')->id();
+        $userId = Auth::id();
         Notifikasi::where('id_user', $userId)
             ->where('status_baca', false)
             ->update([

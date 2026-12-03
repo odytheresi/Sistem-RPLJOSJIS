@@ -14,7 +14,7 @@ class User extends Authenticatable
 
     protected $table = 'user';
     protected $primaryKey = 'id_user';
-    protected $fillable = ['id_role', 'identifier','email', 'password', 'status'];
+    protected $fillable = ['id_role', 'identifier','password', 'status'];
     protected $hidden = ['password'];
     public $timestamps = false;
 
@@ -39,6 +39,12 @@ class User extends Authenticatable
     public function operator(): HasOne
     {
         return $this->hasOne(Operator::class, 'id_user', 'id_user');
+    }
+
+    // BARU: profil pengemudi (tabel pengemudi, kolom user_id)
+    public function pengemudi(): HasOne
+    {
+        return $this->hasOne(Pengemudi::class, 'id_user', 'id_user');
     }
 
     public function notifikasi(): HasMany

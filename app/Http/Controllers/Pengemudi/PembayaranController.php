@@ -13,7 +13,7 @@ class PembayaranController extends Controller
 {
     public function index(Request $request)
     {
-        $userId = Auth::guard('pengemudi')->id();
+        $userId = Auth::id();
         $idTransaksi = $request->query('id');
         if (!$idTransaksi) {
             return redirect()->route('pengemudi.charging.index')
@@ -37,7 +37,7 @@ class PembayaranController extends Controller
         $request->validate([
             'mtd_bayar' => 'required|in:Transfer Bank,DANA,OVO,GoPay,Tunai,QRIS',
         ]);
-        $userId = Auth::guard('pengemudi')->id();
+        $userId = Auth::id();
         $transaksi = DB::table('transaksi as t')
             ->join('sesi_charger as s', 't.id_sesi', '=', 's.id_sesi')
             ->where('t.id_transaksi', $id)
@@ -97,7 +97,7 @@ class PembayaranController extends Controller
     // Menampilkan kamera scanner QRIS
     public function qr($id)
     {
-        $userId = Auth::guard('pengemudi')->id();
+        $userId = Auth::id();
         $transaksi = DB::table('transaksi as t')
             ->join('sesi_charger as s', 't.id_sesi', '=', 's.id_sesi')
             ->where('t.id_transaksi', $id)
@@ -120,7 +120,7 @@ class PembayaranController extends Controller
         $request->validate([
             'scanned_qr' => 'required|string|max:500',
         ]);
-        $userId = Auth::guard('pengemudi')->id();
+        $userId = Auth::id();
         $transaksi = DB::table('transaksi as t')
             ->join('sesi_charger as s', 't.id_sesi', '=', 's.id_sesi')
             ->where('t.id_transaksi', $id)
@@ -175,7 +175,7 @@ class PembayaranController extends Controller
     }
     public function bukti($id)
     {
-        $userId = Auth::guard('pengemudi')->id();
+        $userId = Auth::id();
         $transaksi = DB::table('transaksi as t')
             ->join('sesi_charger as s', 't.id_sesi', '=', 's.id_sesi')
             ->where('t.id_transaksi', $id)
@@ -199,7 +199,7 @@ class PembayaranController extends Controller
     // Cetak atau unduh bukti pembayaran dalam bentuk PDF
     public function cetakBukti($id)
     {
-        $userId = Auth::guard('pengemudi')->id();
+        $userId = Auth::id();
         $transaksi = DB::table('transaksi as t')
             ->join('sesi_charger as s', 't.id_sesi', '=', 's.id_sesi')
             ->where('t.id_transaksi', $id)

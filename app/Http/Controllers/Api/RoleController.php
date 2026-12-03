@@ -20,8 +20,8 @@ class RoleController extends CrudController
     protected function rules(?int $id = null): array
     {
         return [
-            'nm_role' => ['required', 'string', 'max:50',
-                 Rule::unique('role', 'nm_role')
+            'nma_role' => ['required', 'string', 'max:50',
+                 Rule::unique('role', 'nma_role')
                     ->ignore($id, 'id_role')],
             'status' => 'required|in:aktif,nonaktif',
         ];

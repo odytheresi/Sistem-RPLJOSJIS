@@ -143,4 +143,26 @@ class ChargingStationController extends Controller
                 'Charging station berhasil dihapus.'
             );
     }
+
+        // Khusus pengemudi: hanya melihat titik lokasi (read-only)
+   public function lokasi(): View
+    {
+        $stations = ChargingStation::query()
+            ->withCount([
+                'chargers as total_charger',
+                'chargers as charger_aktif' => fn ($q) => $q->where('status', 'tersedia'),
+            ])
+            ->withSum(
+                ['chargers as total_daya' => fn ($q) => $q->where('status', 'tersedia')],
+                'daya_maks'
+            )
+            ->get();
+
+        // Kalau tidak ada charger tersedia, daya = 0
+        foreach ($stations as $station) {
+            $station->total_daya = $station->total_daya ?? 0;
+        }
+
+        return view('pengemudi.location.index', compact('stations'));
+    }
 }

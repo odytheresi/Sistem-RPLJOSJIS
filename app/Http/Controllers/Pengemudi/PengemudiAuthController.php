@@ -1,133 +1,204 @@
 <?php
+
 namespace App\Http\Controllers\Pengemudi;
 
-use App\Models\Pengemudi;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\Controller;
+use App\Models\Audit_Log;
+use App\Models\Pengemudi;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
+/**
+ * Daftar, profil, dan logout pengemudi.
+ *
+ * LOGIN tidak ada di sini: POST /pengemudi/login diarahkan ke AuthController::login
+ * milik main, supaya lockout, audit log, dan cek status akun sama dengan admin/operator.
+ *
+ * Identifier pengemudi = email (huruf kecil, maksimal 50 karakter sesuai kolom user.identifier).
+ */
 class PengemudiAuthController extends Controller
 {
-    /**
-     * Menampilkan halaman registrasi pengemudi.
-     */
-    public function showRegister()
-    {
-        return view('pengemudi.register');
-    }
     public function showLogin()
     {
         return view('pengemudi.login');
     }
 
-    /**
-     * Memproses login pengemudi.
-     */
-    public function login(Request $request)
+    public function showRegister()
     {
-        $request->validate([
-            'nma_user' => 'required|string',
-            'password' => 'required',
-        ]);
-        $credentials = [
-            'nma_user' => $request->nma_user,
-            'password' => $request->password,
-            'status' => 'aktif',
-        ];
-        if (Auth::guard('pengemudi')->attempt($credentials)) {
-            $request->session()->regenerate();
-            return redirect()->route('pengemudi.dashboard');
-        }
-        return back()
-            ->withErrors([
-                'nma_user' => 'Nama pengemudi atau password salah.',
-            ])
-            ->withInput($request->only('nma_user'));
+        return view('pengemudi.register');
     }
 
-    /**
-     * Logout pengemudi.
-     */
-    public function logout(Request $request)
-    {
-        Auth::guard('pengemudi')->logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-        return redirect()->route('pengemudi.login');
-    }
-
-    /**
-     * Menampilkan profil pengemudi yang sedang login.
-     */
-    public function profile()
-    {
-        $pengemudi = Auth::guard('pengemudi')->user();
-        return view('pengemudi.profile', compact('pengemudi'));
-    }
-
-    /**
-     * Memproses registrasi pengemudi.
-     */
+    // ======================= DAFTAR =======================
     public function register(Request $request)
     {
-        $request->validate([
-            'nma_user' => 'required|string|max:100|unique:pengemudi,nma_user',
-            'email' => 'required|email|max:100|unique:pengemudi,email',
-            'no_hp' => 'required|string|max:20',
-            'password' => 'required|string|min:8|confirmed',
+        $this->samakanNamaInput($request);
+
+        $aturanPassword = ['required', 'string', 'min:6'];
+        if ($request->filled('password_confirmation')) {
+            $aturanPassword[] = 'confirmed';
+        }
+
+        $data = $request->validate([
+            'nama_pengemudi' => 'required|string|max:100',
+            'identifier'     => 'required|email|max:50|unique:user,identifier',
+            'no_hp'          => 'nullable|string|max:20',
+            'no_sim'         => 'nullable|string|max:30',
+            'password'       => $aturanPassword,
+        ], [
+            'identifier.unique'    => 'Email sudah terdaftar.',
+            'identifier.email'     => 'Format email tidak valid.',
+            'identifier.max'       => 'Email maksimal 50 karakter.',
+            'password.min'         => 'Password minimal 6 karakter.',
+            'password.confirmed'   => 'Konfirmasi password tidak cocok.',
+            'nama_pengemudi.required' => 'Nama wajib diisi.',
         ]);
 
-        Pengemudi::create([
-            'id_role' => 3,
-            'nma_user' => $request->nma_user,
-            'no_hp' => $request->no_hp,
-            'email' => $request->email,
-            'pass' => Hash::make($request->password),
-            'status' => 'aktif',
-        ]);
+        $role = Role::where('nma_role', 'pengemudi')->first();
 
-        return redirect('/pengemudi/register')
+        if (! $role) {
+            return back()
+                ->withErrors(['identifier' => 'Role pengemudi belum tersedia. Hubungi admin.'])
+                ->withInput();
+        }
+
+        // Dua tabel diisi dalam satu transaksi: kalau salah satu gagal, keduanya dibatalkan.
+        DB::transaction(function () use ($data, $role) {
+            $user = new User();
+            $user->forceFill([
+                'id_role'      => $role->id_role,
+                'identifier'   => $data['identifier'],
+                'password'     => $data['password'], // di-hash otomatis oleh cast 'hashed' di model User
+                'status'       => 'aktif',
+                'failed_login' => 0,
+                'created_at'   => now(),
+            ])->save();
+
+            Pengemudi::create([
+                'id_user'        => $user->id_user,
+                'nama_pengemudi' => $data['nama_pengemudi'],
+                'no_hp'          => $data['no_hp'] ?? null,
+                'no_sim'         => $data['no_sim'] ?? null,
+            ]);
+        });
+
+        return redirect()
+            ->route('pengemudi.login')
             ->with('success', 'Registrasi berhasil. Silakan login.');
     }
 
-    /**
-     * Menampilkan halaman edit profil pengemudi.
-     */
-    public function editProfile()
+    // ======================= PROFIL =======================
+    public function profile()
     {
-        $pengemudi = Auth::guard('pengemudi')->user();
+        $user      = Auth::user();
+        $pengemudi = $this->pengemudiLogin();
 
-        return view('pengemudi.edit_profile', compact('pengemudi'));
+        return view('pengemudi.profile', compact('user', 'pengemudi'));
     }
 
-    /**
-     * Memproses perubahan profil pengemudi.
-     */
+    public function editProfile()
+    {
+        $user      = Auth::user();
+        $pengemudi = $this->pengemudiLogin();
+
+        return view('pengemudi.edit_profile', compact('user', 'pengemudi'));
+    }
+
     public function updateProfile(Request $request)
     {
-        $pengemudi = Auth::guard('pengemudi')->user();
+        $this->samakanNamaInput($request);
 
-        $request->validate([
-            'nma_user' => 'required|string|max:100|unique:pengemudi,nma_user,' . $pengemudi->id_user . ',id_user',
-            'email' => 'required|email|max:100|unique:pengemudi,email,' . $pengemudi->id_user . ',id_user',
-            'no_hp' => 'required|string|max:20',
-            'password' => 'nullable|string|min:8|confirmed',
+        $user      = Auth::user();
+        $pengemudi = $this->pengemudiLogin();
+
+        $data = $request->validate([
+            'nama_pengemudi' => 'required|string|max:100',
+            'identifier'     => [
+                'sometimes', 'required', 'email', 'max:50',
+                Rule::unique('user', 'identifier')->ignore($user->id_user, 'id_user'),
+            ],
+            'no_hp'    => 'nullable|string|max:20',
+            'no_sim'   => 'nullable|string|max:30',
+            'password' => 'nullable|string|min:6',
+        ], [
+            'identifier.unique' => 'Email sudah dipakai akun lain.',
+            'password.min'      => 'Password minimal 6 karakter.',
         ]);
 
-        $pengemudi->nma_user = $request->nma_user;
-        $pengemudi->email = $request->email;
-        $pengemudi->no_hp = $request->no_hp;
+        DB::transaction(function () use ($user, $pengemudi, $data) {
+            if (isset($data['identifier'])) {
+                $user->identifier = $data['identifier'];
+            }
 
-        // Password hanya diubah jika pengguna mengisinya
-        if ($request->filled('password')) {
-            $pengemudi->pass = Hash::make($request->password);
-        }
+            if (! empty($data['password'])) {
+                $user->password = $data['password']; // di-hash otomatis oleh cast
+            }
 
-        $pengemudi->save();
+            $user->save();
+
+            $pengemudi->update([
+                'nama_pengemudi' => $data['nama_pengemudi'],
+                'no_hp'          => $data['no_hp'] ?? null,
+                'no_sim'         => array_key_exists('no_sim', $data) ? $data['no_sim'] : $pengemudi->no_sim,
+            ]);
+        });
 
         return redirect()
             ->route('pengemudi.profile')
             ->with('success', 'Profil berhasil diperbarui.');
+    }
+
+    // ======================= LOGOUT =======================
+    public function logout(Request $request)
+    {
+        $user = Auth::user();
+
+        if ($user) {
+            Audit_Log::catat('logout', null, 'User', (string) $user->id_user, $user->id_user);
+            $user->tokens()->delete();
+        }
+
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('pengemudi.login');
+    }
+
+    // ======================= BANTUAN =======================
+    private function pengemudiLogin(): Pengemudi
+    {
+        $pengemudi = Auth::user()?->pengemudi;
+
+        abort_unless($pengemudi, 403, 'Data pengemudi tidak ditemukan untuk akun ini.');
+
+        return $pengemudi;
+    }
+
+    /**
+     * Menerima nama input lama dari form teman (email, nma_user, pass, pass_confirmation)
+     * sambil menunggu view diganti ke nama baru. Hapus method ini kalau view sudah diubah.
+     */
+    private function samakanNamaInput(Request $request): void
+    {
+        $peta = [
+            'identifier'            => 'email',
+            'nama_pengemudi'        => 'nma_user',
+            'password'              => 'pass',
+            'password_confirmation' => 'pass_confirmation',
+        ];
+
+        foreach ($peta as $baru => $lama) {
+            if (! $request->has($baru) && $request->has($lama)) {
+                $request->merge([$baru => $request->input($lama)]);
+            }
+        }
+
+        if ($request->has('identifier')) {
+            $request->merge(['identifier' => strtolower(trim((string) $request->input('identifier')))]);
+        }
     }
 }

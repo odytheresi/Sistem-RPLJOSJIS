@@ -13,7 +13,8 @@ class KeluhanController extends Controller
     // Menampilkan halaman keluhan dan riwayat
     public function index()
     {
-        $userId = Auth::guard('pengemudi')->id();
+        $userId = Auth::id();
+        
 
         $keluhan = Keluhan::where('id_user', $userId)
             ->orderBy('waktu_kirim', 'desc')
@@ -74,7 +75,7 @@ class KeluhanController extends Controller
         }
 
         Keluhan::create([
-            'id_user' => Auth::guard('pengemudi')->id(),
+            'id_user' => Auth::id(),
             'id_station' => $request->id_station,
             'id_charger' => $request->id_charger,
             'jenis' => 'keluhan',
