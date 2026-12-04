@@ -7,7 +7,7 @@ use App\Http\Controllers\TarifController;
 use App\Http\Controllers\OperatorController;
 use App\Http\Controllers\PerbaikanController;
 use App\Http\Controllers\KeluhanController;
-
+use App\Http\Controllers\ChargingStationController;
 
 Route::get('/', function () {
     return redirect('/login');
@@ -27,9 +27,12 @@ Route::get('/operator/dashboard', [OperatorController::class, 'index'])->name('o
 Route::get('/operator/lokasi_stasiun', [OperatorController::class, 'lokasiStasiun'])->name('operator.lokasi_stasiun');
 
 // ===================== MENU OPERATOR =====================
-// Jika ingin membatasi hanya untuk user yang sudah login, tambahkan ->middleware('auth')
-// setelah Route::prefix('operator'). Controller keluhan & perbaikan memakai auth()->user()->operator.
 Route::prefix('operator')->name('operator.')->group(function () {
+
+    // Lokasi / Charging Station (tambah, edit, hapus lewat modal di halaman lokasi_stasiun)
+    // -> operator.station.store | operator.station.update | operator.station.destroy
+    Route::resource('station', ChargingStationController::class)
+        ->only(['store', 'update', 'destroy']);
 
     // Tarif
     Route::resource('tarif', TarifController::class)->except('show');
@@ -40,14 +43,11 @@ Route::prefix('operator')->name('operator.')->group(function () {
     Route::resource('charger', ChargerController::class);
 
     // Keluhan: daftar, detail, dan ubah status
-    // -> operator.keluhan.index | operator.keluhan.show | operator.keluhan.updateStatus
     Route::patch('keluhan/{keluhan}/status', [KeluhanController::class, 'updateStatus'])
         ->name('keluhan.updateStatus');
     Route::resource('keluhan', KeluhanController::class)->only(['index', 'show']);
 
     // Maintenance (controller/model memakai nama "perbaikan")
-    // URL  : /operator/maintenance, /operator/maintenance/create, /operator/maintenance/{perbaikan}, dst.
-    // Nama : operator.perbaikan.index | create | store | show | edit | update | destroy
     Route::resource('maintenance', PerbaikanController::class)
         ->parameters(['maintenance' => 'perbaikan'])
         ->names('perbaikan');

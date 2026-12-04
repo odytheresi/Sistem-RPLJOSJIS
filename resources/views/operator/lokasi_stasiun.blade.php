@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <title>Lokasi Stasiun - EVChargeHub</title>
 <!-- Leaflet CSS untuk Peta -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -280,7 +281,7 @@
         border: 3px solid #fff; box-shadow: 0 0 0 4px rgba(26,115,232,.3), 0 2px 6px rgba(0,0,0,.5);
     }
 
-    /* ===== MODAL "TIDAK BISA DIGUNAKAN" ===== */
+    /* ===== MODAL "TIDAK BISA DIGUNAKAN" (+ dipakai ulang untuk modal CRUD) ===== */
     .modal-overlay {
         position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5);
         display: flex; align-items: center; justify-content: center;
@@ -309,12 +310,37 @@
     .ua-head strong { font-size: 13px; }
     .ua-detail { margin-top: 8px; font-size: 12px; color: #475569; line-height: 1.6; }
     .ua-detail b { color: var(--text); }
-    .modal-footer { margin-top: 16px; display: flex; justify-content: flex-end; }
+    .modal-footer { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; }
+
+    /* ===== TAMBAHAN: MODAL CRUD LOKASI (tambah / edit / detail / hapus) ===== */
+    .modal-box.wide { max-width: 640px; }
+    .modal-header h3.neutral { color: var(--text); }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 700; color: #475569; margin-bottom: 6px; }
+    .form-control {
+        width: 100%; padding: 11px 14px; font-size: 13px; font-family: inherit; color: var(--text);
+        background: #fff; border: 1px solid var(--line); border-radius: 10px; outline: none; transition: .2s;
+    }
+    .form-control:focus { border-color: var(--green); box-shadow: 0 0 0 3px #3d9e7122; }
+    .form-control.is-invalid { border-color: #dc2626; }
+    textarea.form-control { resize: vertical; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-text { color: var(--muted); font-size: 11px; margin-top: 5px; }
+    .invalid-feedback { color: #b91c1c; font-size: 11px; margin-top: 4px; }
+
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .detail-item { border: 1px solid #f0f2f6; background: #f8fafc; border-radius: 12px; padding: 10px 14px; }
+    .detail-item.full { grid-column: 1 / -1; }
+    .detail-item .d-label { font-size: 10px; font-weight: 800; color: #78869b; text-transform: uppercase; letter-spacing: .5px; }
+    .detail-item .d-value { font-size: 13px; color: var(--text); margin-top: 4px; line-height: 1.5; word-break: break-word; }
+
+    .del-warn { margin-top: 10px; font-size: 12px; font-weight: 700; color: #9a3412; background: #ffedd5; border-radius: 10px; padding: 10px 12px; }
 
     @media (max-width: 900px) {
         .nav-layout { grid-template-columns: 1fr; }
         .map-wrap { order: 1; min-height: 420px; }
         .nav-side { order: 2; border-right: 0; border-top: 1px solid #edf0f5; max-height: none; }
+        .form-row, .detail-grid { grid-template-columns: 1fr; }
     }
 </style>
 </head>
@@ -354,6 +380,36 @@
                 ];
             })->values()
             : collect();
+
+        // TAMBAHAN: data SEMUA stasiun (termasuk yang belum punya koordinat) untuk modal detail / edit / hapus
+        $crudData = isset($chargingStations)
+            ? $chargingStations->map(function ($s) {
+                return [
+                    'id'       => (string) $s->getKey(),
+                    'nama'     => $s->nama_st,
+                    'alamat'   => $s->alamat,
+                    'lat'      => $s->latitude,
+                    'lng'      => $s->longitude,
+                    'status'   => strtolower($s->status ?? 'aktif'),
+                    'total'    => $s->chargers->count(),
+                    'tersedia' => $s->chargers->where('status', 'tersedia')->count(),
+                    'chargers' => $s->chargers->map(function ($c) {
+                        $tarif = 'Belum diatur';
+                        if ($c->tarifs && $c->tarifs->count() > 0) {
+                            $t = $c->tarifs->sortByDesc('berlaku_mulai')->first();
+                            $tarif = 'Rp ' . number_format($t->harga_per_kWh, 0, ',', '.');
+                        }
+                        return [
+                            'kode'     => $c->kd_charger,
+                            'konektor' => $c->konektor ? $c->konektor->nama_konektor : '-',
+                            'daya'     => $c->daya_maks,
+                            'tarif'    => $tarif,
+                            'status'   => $c->status,
+                        ];
+                    })->values(),
+                ];
+            })->values()
+            : collect();
     @endphp
 
     <aside class="sidebar">
@@ -375,8 +431,29 @@
                 <h2>Lokasi Stasiun</h2>
                 <p>Kelola dan pantau seluruh lokasi stasiun beserta perangkat charger secara menyeluruh.</p>
             </div>
-            <a href="{{ route('operator.dashboard') }}" class="btn">← Kembali ke Dashboard</a>
+            <div class="actions">
+                <button type="button" class="btn btn-light" onclick="bukaForm('create')">➕ Tambah Lokasi</button>
+                <a href="{{ route('operator.dashboard') }}" class="btn">← Kembali ke Dashboard</a>
+            </div>
         </div>
+
+        <!-- TAMBAHAN: Notifikasi hasil aksi -->
+        @if(session('success'))
+            <div class="alert alert-success">{{ session('success') }}</div>
+        @endif
+        @if(session('error'))
+            <div class="alert alert-error">{{ session('error') }}</div>
+        @endif
+        @if($errors->any())
+            <div class="alert alert-error">
+                Data lokasi belum dapat disimpan:
+                <ul>
+                    @foreach($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
         <!-- ===== PANEL NAVIGASI ===== -->
         <section class="dashboard-panel" id="navPanel">
@@ -467,6 +544,14 @@
                                         </button>
                                     @endif
                                 @endif
+
+                                <!-- TAMBAHAN: aksi detail / edit / hapus -->
+                                <button type="button" class="btn btn-sm btn-light"
+                                        onclick="lihatDetail('{{ $station->getKey() }}')">🔎 Detail</button>
+                                <button type="button" class="btn btn-sm btn-light"
+                                        onclick="bukaForm('edit', '{{ $station->getKey() }}')">✏️ Edit</button>
+                                <button type="button" class="btn btn-sm btn-danger"
+                                        onclick="konfirmasiHapus('{{ $station->getKey() }}')">🗑 Hapus</button>
                             </div>
                         </div>
 
@@ -487,7 +572,7 @@
                                         <tbody>
                                             @foreach($station->chargers as $charger)
                                                 @php
-                                                    $konektorName = $charger->konektor ? $charger->konektor->nm_konektor : '-';
+                                                    $konektorName = $charger->konektor ? $charger->konektor->nama_konektor : '-';
                                                     $jenisCharging = $charger->konektor ? $charger->konektor->jenis_charging : '-';
                                                     // Ambil tarif terbaru
                                                     $tarifStr = 'Belum diatur';
@@ -543,6 +628,107 @@
             <div class="modal-footer">
                 <button type="button" class="btn" onclick="tutupTidakTersedia()">Mengerti</button>
             </div>
+        </div>
+    </div>
+
+    <!-- ===== TAMBAHAN MODAL: FORM TAMBAH / EDIT LOKASI ===== -->
+    <div class="modal-overlay" id="formModal">
+        <div class="modal-box wide">
+            <div class="modal-header">
+                <h3 class="neutral" id="formTitle">Tambah Lokasi Stasiun</h3>
+                <button type="button" class="modal-close" onclick="tutupModal('formModal')">×</button>
+            </div>
+
+            <form id="stationForm" action="{{ route('operator.station.store') }}" method="POST" novalidate>
+                @csrf
+                <input type="hidden" name="_method" id="fMethod" value="PUT" disabled>
+                <input type="hidden" name="_mode" id="fMode" value="create">
+                <input type="hidden" name="_id" id="fId" value="">
+
+                <div class="form-group">
+                    <label for="nama_st">Nama stasiun</label>
+                    <input type="text" id="nama_st" name="nama_st" maxlength="100"
+                           class="form-control @error('nama_st') is-invalid @enderror"
+                           value="{{ old('nama_st') }}" required>
+                    @error('nama_st') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                </div>
+
+                <div class="form-group">
+                    <label for="alamat">Alamat</label>
+                    <textarea id="alamat" name="alamat" rows="3"
+                              class="form-control @error('alamat') is-invalid @enderror"
+                              required>{{ old('alamat') }}</textarea>
+                    @error('alamat') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="latitude">Latitude</label>
+                        <input type="number" id="latitude" name="latitude" step="any" min="-90" max="90"
+                               class="form-control @error('latitude') is-invalid @enderror"
+                               value="{{ old('latitude') }}" placeholder="-7.795580" required>
+                        @error('latitude') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="form-group">
+                        <label for="longitude">Longitude</label>
+                        <input type="number" id="longitude" name="longitude" step="any" min="-180" max="180"
+                               class="form-control @error('longitude') is-invalid @enderror"
+                               value="{{ old('longitude') }}" placeholder="110.369490" required>
+                        @error('longitude') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+                </div>
+                <div class="form-text" style="margin:-6px 0 14px">Koordinat dipakai untuk menampilkan lokasi station di peta pengemudi.</div>
+
+                <div class="form-group">
+                    <label for="status">Status station</label>
+                    <select id="status" name="status"
+                            class="form-control @error('status') is-invalid @enderror" required>
+                        @foreach (['aktif' => 'Aktif', 'nonaktif' => 'Nonaktif', 'maintenance' => 'Maintenance'] as $value => $label)
+                            <option value="{{ $value }}" @selected(old('status', 'aktif') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    @error('status') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" onclick="tutupModal('formModal')">Batal</button>
+                    <button type="submit" class="btn" id="formSubmit">Simpan station</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===== TAMBAHAN MODAL: DETAIL LOKASI ===== -->
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal-box wide">
+            <div class="modal-header">
+                <h3 class="neutral" id="detailTitle">Detail Lokasi</h3>
+                <button type="button" class="modal-close" onclick="tutupModal('detailModal')">×</button>
+            </div>
+            <div id="detailBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" id="detailEdit">✏️ Edit</button>
+                <button type="button" class="btn" onclick="tutupModal('detailModal')">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== TAMBAHAN MODAL: KONFIRMASI HAPUS ===== -->
+    <div class="modal-overlay" id="deleteModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3 id="deleteTitle">Hapus lokasi stasiun?</h3>
+                <button type="button" class="modal-close" onclick="tutupModal('deleteModal')">×</button>
+            </div>
+            <div id="deleteBody"></div>
+            <form id="deleteForm" method="POST" action="">
+                @csrf
+                @method('DELETE')
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" onclick="tutupModal('deleteModal')">Batal</button>
+                    <button type="submit" class="btn btn-danger">🗑 Ya, Hapus</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -1010,6 +1196,135 @@
                 card.style.display = (name.includes(keyword) || address.includes(keyword)) ? 'block' : 'none';
             });
         });
+
+        /* =====================================================
+         *  TAMBAHAN: CRUD LOKASI STASIUN (tambah, edit, detail, hapus)
+         * ===================================================== */
+        const CRUD = @json($crudData);
+        const URL_STORE   = @json(route('operator.station.store'));
+        const URL_UPDATE  = @json(route('operator.station.update', ['station' => '__ID__']));
+        const URL_DESTROY = @json(route('operator.station.destroy', ['station' => '__ID__']));
+        const ST_BADGE = { aktif: 'green', tersedia: 'green', maintenance: 'orange', perbaikan: 'orange', nonaktif: '' };
+
+        const findCrud = id => CRUD.find(x => x.id === String(id));
+        function bukaModal(id)  { $(id).classList.add('active'); }
+        function tutupModal(id) { $(id).classList.remove('active'); }
+
+        // Tutup modal CRUD saat klik latar / tekan Escape
+        ['formModal', 'detailModal', 'deleteModal'].forEach(id => {
+            $(id).addEventListener('click', e => { if (e.target.id === id) tutupModal(id); });
+        });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') ['formModal', 'detailModal', 'deleteModal'].forEach(tutupModal);
+        });
+
+        /* ---------- Tambah / Edit ---------- */
+        function bukaForm(mode, id, oldVals) {
+            const form = $('stationForm');
+            const s = mode === 'edit' ? findCrud(id) : null;
+            if (mode === 'edit' && !s) return;
+
+            // Bersihkan penanda error lama
+            form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+            form.querySelectorAll('.invalid-feedback').forEach(el => el.remove());
+
+            $('fMode').value = mode;
+            $('fId').value = s ? s.id : '';
+            $('fMethod').disabled = mode !== 'edit';
+            form.action = mode === 'edit' ? URL_UPDATE.replace('__ID__', encodeURIComponent(s.id)) : URL_STORE;
+            $('formTitle').textContent = mode === 'edit' ? '✏️ Edit Lokasi Stasiun' : '➕ Tambah Lokasi Stasiun';
+            $('formSubmit').textContent = mode === 'edit' ? 'Simpan perubahan' : 'Simpan station';
+
+            const v = oldVals || {
+                nama_st:   s ? s.nama   : '',
+                alamat:    s ? s.alamat : '',
+                latitude:  s && s.lat !== null ? s.lat : '',
+                longitude: s && s.lng !== null ? s.lng : '',
+                status:    s ? s.status : 'aktif'
+            };
+            $('nama_st').value   = v.nama_st   ?? '';
+            $('alamat').value    = v.alamat    ?? '';
+            $('latitude').value  = v.latitude  ?? '';
+            $('longitude').value = v.longitude ?? '';
+            $('status').value    = v.status    || 'aktif';
+
+            bukaModal('formModal');
+            setTimeout(() => $('nama_st').focus(), 120);
+        }
+
+        /* ---------- Detail ---------- */
+        function lihatDetail(id) {
+            const s = findCrud(id);
+            if (!s) return;
+            const koordinat = (s.lat !== null && s.lng !== null) ? s.lat + ', ' + s.lng : 'Belum diatur';
+            const warna = ST_BADGE[s.status] || '';
+
+            let html =
+                '<div class="detail-grid">' +
+                    '<div class="detail-item full"><div class="d-label">Nama Stasiun</div><div class="d-value"><strong>' + esc(s.nama) + '</strong></div></div>' +
+                    '<div class="detail-item full"><div class="d-label">Alamat</div><div class="d-value">' + esc(s.alamat) + '</div></div>' +
+                    '<div class="detail-item"><div class="d-label">Koordinat</div><div class="d-value">' + esc(koordinat) + '</div></div>' +
+                    '<div class="detail-item"><div class="d-label">Status</div><div class="d-value"><span class="badge ' + warna + '">' + esc(s.status) + '</span></div></div>' +
+                    '<div class="detail-item"><div class="d-label">Total Charger</div><div class="d-value">' + s.total + ' unit</div></div>' +
+                    '<div class="detail-item"><div class="d-label">Charger Tersedia</div><div class="d-value">' + s.tersedia + ' dari ' + s.total + '</div></div>' +
+                '</div>' +
+                '<div class="table-title">Daftar Charger</div>';
+
+            if (s.chargers.length) {
+                html += '<div class="table-responsive"><table><thead><tr><th>Kode</th><th>Konektor</th><th>Daya</th><th>Tarif / kWh</th><th>Status</th></tr></thead><tbody>' +
+                    s.chargers.map(c => {
+                        const b = { tersedia: 'green', digunakan: 'blue', error: 'red', perbaikan: 'orange' }[c.status] || '';
+                        return '<tr><td><strong>' + esc(c.kode) + '</strong></td><td>' + esc(c.konektor) + '</td><td>' + esc(c.daya) + ' kW</td>' +
+                               '<td>' + esc(c.tarif) + '</td><td><span class="badge ' + b + '">' + esc(c.status) + '</span></td></tr>';
+                    }).join('') + '</tbody></table></div>';
+            } else {
+                html += '<p class="empty-text">Belum ada perangkat charger yang terdaftar di stasiun ini.</p>';
+            }
+
+            $('detailTitle').textContent = '🔎 Detail: ' + s.nama;
+            $('detailBody').innerHTML = html;
+            $('detailEdit').onclick = () => { tutupModal('detailModal'); bukaForm('edit', s.id); };
+            bukaModal('detailModal');
+        }
+
+        /* ---------- Hapus ---------- */
+        function konfirmasiHapus(id) {
+            const s = findCrud(id);
+            if (!s) return;
+            $('deleteTitle').textContent = '🗑 Hapus "' + s.nama + '"?';
+            let html = '<p class="ua-intro">Lokasi stasiun ini akan dihapus. Tindakan ini tidak dapat dibatalkan.</p>';
+            if (s.total > 0) {
+                html += '<div class="del-warn">⚠ Stasiun ini masih memiliki ' + s.total + ' charger terdaftar. ' +
+                        'Pastikan data charger terkait sudah dipindahkan atau diperlakukan sesuai aturan sistem sebelum menghapus.</div>';
+            }
+            $('deleteBody').innerHTML = html;
+            $('deleteForm').action = URL_DESTROY.replace('__ID__', encodeURIComponent(s.id));
+            bukaModal('deleteModal');
+        }
+
+        /* ---------- Buka kembali form jika validasi server gagal ---------- */
+        @if($errors->any() && old('_mode'))
+            bukaForm(@json(old('_mode')), @json(old('_id')), {
+                nama_st:   @json(old('nama_st')),
+                alamat:    @json(old('alamat')),
+                latitude:  @json(old('latitude')),
+                longitude: @json(old('longitude')),
+                status:    @json(old('status', 'aktif'))
+            });
+            // Tandai field yang bermasalah
+            @foreach(['nama_st', 'alamat', 'latitude', 'longitude', 'status'] as $f)
+                @error($f)
+                    (function () {
+                        const el = $(@json($f));
+                        el.classList.add('is-invalid');
+                        const d = document.createElement('div');
+                        d.className = 'invalid-feedback';
+                        d.textContent = @json($message);
+                        el.insertAdjacentElement('afterend', d);
+                    })();
+                @enderror
+            @endforeach
+        @endif
     </script>
 </body>
 </html>
