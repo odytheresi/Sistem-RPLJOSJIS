@@ -33,10 +33,13 @@ let me = null;
 try { me = JSON.parse(localStorage.getItem('user')); } catch (e) {}
 const roleName = typeof me?.role === 'object' ? me.role?.nma_role : me?.role;
 
+// Hapus data login di browser, lalu minta server menghapus session web.
+// /admin/keluar harus dipakai (bukan /admin/login), kalau tidak session web
+// masih hidup dan terjadi redirect loop antara /login dan /admin/dashboard.
 function keLogin() {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
-    location.href = '/admin/login';
+    location.href = '/admin/keluar';
 }
 if (!(token && me?.admin && String(roleName || '').toLowerCase() === 'admin')) keLogin();
 

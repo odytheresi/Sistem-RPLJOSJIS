@@ -31,6 +31,16 @@ Route::redirect('/admin', '/admin/dashboard');
 // Login hanya satu halaman: /login
 Route::redirect('/admin/login', '/login');
 
+// Menghapus session web admin. Dipanggil admin.js saat logout atau sesi habis.
+// Harus di luar grup 'auth' supaya tetap bisa diakses walau token API sudah hilang.
+Route::get('/admin/keluar', function (\Illuminate\Http\Request $request) {
+    \Illuminate\Support\Facades\Auth::logout();
+    $request->session()->invalidate();
+    $request->session()->regenerateToken();
+
+    return redirect('/login');
+})->name('admin.keluar');
+
 Route::middleware(['auth', 'cekrole:admin'])->group(function () {
     Route::view('/admin/dashboard', 'admin.dashboard');
     Route::view('/admin/user', 'admin.user');

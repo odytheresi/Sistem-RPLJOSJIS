@@ -1,153 +1,147 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Tambah Kendaraan</title>
-
+    @include('pengemudi.partials.phone-style')
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f4f6f9;
-            padding: 30px;
-        }
-        .container {
-            max-width: 600px;
-            margin: auto;
-            background: white;
-            padding: 25px;
-            border-radius: 12px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
-        }
-        h2 {
-            margin-top: 0;
-        }
-        label {
-            display: block;
-            margin-top: 15px;
-            margin-bottom: 6px;
-            font-weight: bold;
-        }
-        input {
-            width: 100%;
-            box-sizing: border-box;
-            padding: 11px;
-            border: 1px solid #d1d5db;
-            border-radius: 6px;
-        }
-        .connector-option {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 12px;
-            margin-top: 8px;
-            border: 1px solid #d1d5db;
-            border-radius: 8px;
-        }
-        .connector-option input {
-            width: auto;
-        }
-        .connector-option label {
-            margin: 0;
-            font-weight: normal;
-            cursor: pointer;
-        }
-        .button {
-            display: inline-block;
-            padding: 11px 15px;
-            margin-top: 20px;
-            border: none;
-            border-radius: 6px;
-            color: white;
-            cursor: pointer;
-            text-decoration: none;
-            font-size: 14px;
-        }
-        .save {
-            background: #2563eb;
-        }
-        .back {
-            background: #6b7280;
-        }
-        .error {
-            color: #b91c1c;
-            font-size: 13px;
-            margin-top: 5px;
-        }
-        .help {
-            color: #6b7280;
-            font-size: 13px;
-            margin-top: 5px;
-        }
+        .phone *{box-sizing:border-box}
+        .phone .hero{height:auto !important;min-height:0 !important;padding-bottom:22px !important}
+        .phone .body{margin-top:0 !important;padding-top:16px !important}
+        .hero .sub{margin:8px 0 0;font-size:12.5px;line-height:1.5;opacity:.92}
+        .phone p{font-size:13px;line-height:1.5}
+
+        .top-row{display:flex;align-items:center;gap:12px}
+        .back-btn{width:40px;height:40px;border-radius:14px;background:rgba(255,255,255,.2);color:#fff;display:grid;place-items:center;flex-shrink:0}
+        .back-btn:hover{background:rgba(255,255,255,.32)}
+        .back-btn svg{width:20px;height:20px}
+
+        .form-card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 4px 14px rgba(22,39,72,.05)}
+        .field{margin-bottom:14px}
+        .field label.judul,.judul{display:block;margin-bottom:8px;font-size:13px;font-weight:700}
+        .field input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;font:inherit;font-size:14px;color:inherit}
+        .field input:focus{outline:none;border-color:var(--green)}
+        .error{color:#b42318;font-size:12.5px;margin-top:6px}
+        .help{color:var(--muted);margin:0 0 8px}
+
+        .connector-option{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:8px;border:2px solid var(--line);border-radius:16px;background:#fff;transition:.2s}
+        .connector-option:hover{border-color:var(--green)}
+        .connector-option:has(input:checked){border-color:var(--green);background:var(--green-soft)}
+        .connector-option input{width:20px;height:20px;flex-shrink:0;accent-color:var(--green);margin:0}
+        .connector-option label{flex:1;margin:0;font-size:13.5px;font-weight:600;cursor:pointer}
+
+        .aksi{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+        .button{display:block;width:100%;padding:14px;border:0;border-radius:16px;text-align:center;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+        .save{color:#fff;background:linear-gradient(135deg,var(--green),var(--green-deep));box-shadow:0 10px 22px rgba(61,158,113,.3)}
+        .back{background:#fff;border:1px solid var(--line);color:var(--green-dark)}
     </style>
 </head>
-<body>
-<div class="container">
-    <h2>Tambah Kendaraan</h2>
-    <form action="{{ route('pengemudi.kendaraan.store') }}" method="POST">
-        @csrf
-        <label>Nomor Plat</label>
-        <input type="text" name="no_plat"
-               value="{{ old('no_plat') }}"
-               placeholder="Contoh: AB 1234 CD"
-               maxlength="15" required>
-        @error('no_plat')
-            <div class="error">{{ $message }}</div>
-        @enderror
-        <label>Merk Kendaraan</label>
-        <input type="text" name="merk"
-               value="{{ old('merk') }}"
-               placeholder="Contoh: Hyundai"
-               maxlength="50" required>
-        @error('merk')
-            <div class="error">{{ $message }}</div>
-        @enderror
-        <label>Model Kendaraan</label>
-        <input type="text" name="model"
-               value="{{ old('model') }}"
-               placeholder="Contoh: IONIQ 5"
-               maxlength="50" required>
-        @error('model')
-            <div class="error">{{ $message }}</div>
-        @enderror
-        <label>Kapasitas Baterai (kWh)</label>
-        <input type="number" name="kapasitas_baterai"
-               value="{{ old('kapasitas_baterai') }}"
-               min="0.01" max="999999.99" step="0.01"
-               placeholder="Contoh: 58" required>
-        @error('kapasitas_baterai')
-            <div class="error">{{ $message }}</div>
-        @enderror
-        <label>Tipe Konektor Kendaraan</label>
-        <p class="help">Pilih tipe konektor yang didukung kendaraan kamu.</p>
-        @foreach ($tipeKonektors as $konektor)
-            <div class="connector-option">
-                <input type="checkbox"
-                       id="konektor_{{ $konektor->id_konektor }}"
-                       name="tipe_konektor[]"
-                       value="{{ $konektor->id_konektor }}"
-                       {{ in_array($konektor->id_konektor, old('tipe_konektor', [])) ? 'checked' : '' }}>
-                <label for="konektor_{{ $konektor->id_konektor }}">
-                    {{ $konektor->nm_konektor }}
-                    ({{ $konektor->jenis_charging }})
-                </label>
+<body class="in-phone">
+<div class="phone">
+    <div class="screen">
+
+        <!-- HEADER -->
+        <div class="hero">
+            <div class="hero-top">
+                <div class="top-row">
+                    <a href="{{ route('pengemudi.kendaraan.index') }}" class="back-btn" title="Kembali" aria-label="Kembali">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                    </a>
+                    <div>
+                        <small>Sistem Manajemen Charging EV</small>
+                        <h1>Tambah Kendaraan 🚗</h1>
+                    </div>
+                </div>
             </div>
-        @endforeach
-        @error('tipe_konektor')
-            <div class="error">{{ $message }}</div>
-        @enderror
-        @error('tipe_konektor.*')
-            <div class="error">{{ $message }}</div>
-        @enderror
-        <button type="submit" class="button save">
-            Simpan Kendaraan
-        </button>
-        <a href="{{ route('pengemudi.kendaraan.index') }}"
-            class="button back">
-            Kembali
-        </a>
-    </form>
+            <p class="sub">Isi data kendaraan dan tipe konektornya.</p>
+        </div>
+
+        <div class="body">
+            <form action="{{ route('pengemudi.kendaraan.store') }}" method="POST">
+                @csrf
+                <div class="form-card">
+
+                    <div class="field">
+                        <label class="judul">Nomor Plat</label>
+                        <input type="text" name="no_plat"
+                               value="{{ old('no_plat') }}"
+                               placeholder="Contoh: AB 1234 CD"
+                               maxlength="15" required>
+                        @error('no_plat')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="field">
+                        <label class="judul">Merk Kendaraan</label>
+                        <input type="text" name="merk"
+                               value="{{ old('merk') }}"
+                               placeholder="Contoh: Hyundai"
+                               maxlength="50" required>
+                        @error('merk')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="field">
+                        <label class="judul">Model Kendaraan</label>
+                        <input type="text" name="model"
+                               value="{{ old('model') }}"
+                               placeholder="Contoh: IONIQ 5"
+                               maxlength="50" required>
+                        @error('model')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="field">
+                        <label class="judul">Kapasitas Baterai (kWh)</label>
+                        <input type="number" name="kapasitas_baterai"
+                               value="{{ old('kapasitas_baterai') }}"
+                               min="0.01" max="999999.99" step="0.01"
+                               placeholder="Contoh: 58" required>
+                        @error('kapasitas_baterai')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <div class="field" style="margin-bottom:0">
+                        <label class="judul">Tipe Konektor Kendaraan</label>
+                        <p class="help">Pilih tipe konektor yang didukung kendaraan kamu.</p>
+                        @foreach ($tipeKonektors as $konektor)
+                            <div class="connector-option">
+                                <input type="checkbox"
+                                       id="konektor_{{ $konektor->id_konektor }}"
+                                       name="tipe_konektor[]"
+                                       value="{{ $konektor->id_konektor }}"
+                                       {{ in_array($konektor->id_konektor, old('tipe_konektor', [])) ? 'checked' : '' }}>
+                                <label for="konektor_{{ $konektor->id_konektor }}">
+                                    {{ $konektor->nama_konektor }}
+                                    ({{ $konektor->jenis_charging }})
+                                </label>
+                            </div>
+                        @endforeach
+                        @error('tipe_konektor')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                        @error('tipe_konektor.*')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
+                <div class="aksi">
+                    <button type="submit" class="button save">
+                        Simpan Kendaraan
+                    </button>
+                    <a href="{{ route('pengemudi.kendaraan.index') }}" class="button back">
+                        Kembali
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 </body>
 </html>

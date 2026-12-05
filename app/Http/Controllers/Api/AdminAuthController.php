@@ -80,9 +80,13 @@ class AdminAuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        Audit_Log::catat('logout', null, 'User', (string) $request->user()->id_user);
+        $user = $request->user();
 
-        $request->user()->currentAccessToken()->delete();
+        Audit_Log::catat('logout', null, 'User', (string) $user->id_user, $user->id_user);
+
+        // Hapus semua token API. Session web dihapus oleh route /admin/keluar
+        // yang dipanggil admin.js setelah request ini selesai.
+        $user->tokens()->delete();
 
         return response()->json(['message' => 'Logout berhasil.']);
     }

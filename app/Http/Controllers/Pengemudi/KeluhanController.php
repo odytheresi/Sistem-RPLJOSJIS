@@ -10,33 +10,41 @@ use Illuminate\Support\Facades\DB;
 
 class KeluhanController extends Controller
 {
+    private function idPengemudi(): int
+    {
+        $id = DB::table('pengemudi')->where('id_user', Auth::id())->value('id_pengemudi');
+
+        abort_unless($id, 403, 'Data pengemudi tidak ditemukan untuk akun ini.');
+
+        return (int) $id;
+    }
+
     // Menampilkan halaman keluhan dan riwayat
     public function index()
     {
-        $userId = Auth::id();
-        
+        $idPengemudi = $this->idPengemudi();
 
-        $keluhan = Keluhan::where('id_user', $userId)
-            ->orderBy('waktu_kirim', 'desc')
+        $keluhan = Keluhan::where('id_pengemudi', $idPengemudi)
+            ->orderByDesc('created_at')
             ->paginate(10);
 
-        // Mengambil daftar stasiun
+        // Daftar stasiun aktif
         $stations = DB::table('charging_station')
-            ->where('status', 'aktif')
+            ->whereRaw('LOWER(status) = ?', ['aktif'])
             ->get();
 
-        // Mengambil charger beserta jenis konektor dan nama stasiun
+        // Charger beserta konektor. Status charger tidak difilter:
+        // keluhan justru sering dikirim untuk charger yang rusak atau sedang diperbaiki.
         $chargers = DB::table('charger')
             ->join('charging_station', 'charger.id_station', '=', 'charging_station.id_station')
             ->join('tipe_konektor', 'charger.id_konektor', '=', 'tipe_konektor.id_konektor')
-            ->where('charger.status', 'aktif')
-            ->where('charging_station.status', 'aktif')
+            ->whereRaw('LOWER(charging_station.status) = ?', ['aktif'])
             ->select(
                 'charger.id_charger',
                 'charger.id_station',
                 'charger.kd_charger',
                 'charger.daya_maks',
-                'tipe_konektor.nm_konektor',
+                'tipe_konektor.nama_konektor as nm_konektor',
                 'tipe_konektor.jenis_charging'
             )
             ->get();
@@ -51,38 +59,36 @@ class KeluhanController extends Controller
     // Menyimpan keluhan baru
     public function store(Request $request)
     {
+        $idPengemudi = $this->idPengemudi();
+
         $request->validate([
-            'id_station' => 'required|exists:charging_station,id_station',
-            'id_charger' => 'required|exists:charger,id_charger',
+            'id_station'    => 'required|exists:charging_station,id_station',
+            'id_charger'    => 'required|exists:charger,id_charger',
             'isi_pengaduan' => 'required|string',
         ], [
-            'id_station.required' => 'Lokasi stasiun harus dipilih.',
-            'id_charger.required' => 'Jenis charger harus dipilih.',
+            'id_station.required'    => 'Lokasi stasiun harus dipilih.',
+            'id_charger.required'    => 'Jenis charger harus dipilih.',
             'isi_pengaduan.required' => 'Isi keluhan harus diisi.',
         ]);
 
-        // Memastikan charger sesuai dengan stasiun yang dipilih
+        // Pastikan charger memang milik stasiun yang dipilih
         $chargerValid = DB::table('charger')
             ->where('id_charger', $request->id_charger)
             ->where('id_station', $request->id_station)
-            ->where('status', 'aktif')
             ->exists();
 
-        if (!$chargerValid) {
+        if (! $chargerValid) {
             return back()
                 ->withInput()
                 ->withErrors(['id_charger' => 'Charger tidak sesuai dengan stasiun yang dipilih.']);
         }
 
         Keluhan::create([
-            'id_user' => Auth::id(),
-            'id_station' => $request->id_station,
-            'id_charger' => $request->id_charger,
-            'jenis' => 'keluhan',
-            'subjek' => 'Keluhan Stasiun',
-            'isi_pengaduan' => $request->isi_pengaduan,
-            'status' => 'menunggu',
-            'waktu_kirim' => now(),
+            'id_pengemudi' => $idPengemudi,
+            'id_station'   => $request->id_station,
+            'id_charger'   => $request->id_charger,
+            'isi_keluhan'  => $request->isi_pengaduan,
+            'status'       => 'baru',
         ]);
 
         return redirect()

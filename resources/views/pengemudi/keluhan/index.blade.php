@@ -1,281 +1,152 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Keluhan Pengemudi</title>
+    @include('pengemudi.partials.phone-style')
 
     {{-- Leaflet Map --}}
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <style>
-        * {
-            box-sizing: border-box;
-            font-family: Arial, sans-serif;
-        }
-        body {
-            margin: 0;
-            padding: 30px;
-            background: #f4f6f9;
-            color: #333;
-        }
-        .container {
-            max-width: 1100px;
-            margin: auto;
-        }
-        .back-link {
-            display: inline-block;
-            margin-bottom: 20px;
-            color: #2563eb;
-            text-decoration: none;
-        }
-        .card {
-            background: white;
-            padding: 25px;
-            border-radius: 12px;
-            box-shadow: 0 3px 10px rgba(0,0,0,0.06);
-            margin-bottom: 25px;
-        }
-        h2, h3 {
-            margin-top: 0;
-        }
-        .form-group {
-            margin-bottom: 20px;
-        }
-        label {
-            display: block;
-            margin-bottom: 8px;
-            font-weight: bold;
-        }
-        select, textarea {
-            width: 100%;
-            padding: 12px;
-            border: 1px solid #ccc;
-            border-radius: 8px;
-            font-size: 14px;
-        }
-        textarea {
-            resize: vertical;
-            min-height: 120px;
-        }
-        #map {
-            height: 350px;
-            width: 100%;
-            border-radius: 10px;
-            margin-top: 10px;
-            border: 1px solid #ddd;
-            z-index: 1;
-        }
-        .map-info {
-            margin-top: 10px;
-            color: #666;
-            font-size: 14px;
-        }
-        button {
-            background: #2563eb;
-            color: white;
-            padding: 12px 22px;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 15px;
-        }
-        button:hover {
-            background: #1d4ed8;
-        }
-        .alert-success {
-            background: #d1fae5;
-            color: #065f46;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-        }
-        .alert-error {
-            color: #dc2626;
-            font-size: 13px;
-            margin-top: 5px;
-        }
-        .table-wrapper {
-            overflow-x: auto;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            min-width: 650px;
-        }
-        th, td {
-            padding: 12px;
-            border: 1px solid #e5e7eb;
-            text-align: left;
-        }
-        th {
-            background: #f3f4f6;
-        }
-        .status {
-            padding: 6px 10px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: bold;
-            display: inline-block;
-        }
-        .menunggu {
-            background: #fef3c7;
-            color: #92400e;
-        }
-        .diproses {
-            background: #dbeafe;
-            color: #1e40af;
-        }
-        .selesai {
-            background: #d1fae5;
-            color: #065f46;
-        }
-        .ditolak {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-        .pagination {
-            margin-top: 20px;
-        }
-        @media(max-width: 600px) {
-            body {
-                padding: 15px;
-            }
-            .card {
-                padding: 18px;
-            }
-        }
-        /* Pin lokasi pengemudi dan stasiun */
-        .pin-map {
-            width: 18px;
-            height: 18px;
-            border-radius: 50% 50% 50% 0;
-            transform: rotate(-45deg);
-            border: 3px solid white;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
-        }
-        .pin-biru {
-            background: #2563eb;
-        }
-        .pin-merah {
-            background: #dc2626;
-        }
-        
-        .btn-kembali {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 9px 18px;
-            background: #ffffff;
-            color: #333;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: 500;
-            transition: 0.2s;
-        }
-        .btn-kembali:hover {
-            background: #f0f0f0;
-            color: #000;
-        }
+        .phone *{box-sizing:border-box}
+        .phone .hero{height:auto !important;min-height:0 !important;padding-bottom:22px !important}
+        .phone .body{margin-top:0 !important;padding-top:16px !important}
+        .hero .sub{margin:8px 0 0;font-size:12.5px;line-height:1.5;opacity:.92}
+        .phone p{font-size:13px;line-height:1.5}
 
+        .top-row{display:flex;align-items:center;gap:12px}
+        .back-btn{width:40px;height:40px;border-radius:14px;background:rgba(255,255,255,.2);color:#fff;display:grid;place-items:center;flex-shrink:0}
+        .back-btn:hover{background:rgba(255,255,255,.32)}
+        .back-btn svg{width:20px;height:20px}
+
+        .notice,.error-box{padding:14px 16px;margin-bottom:16px;border-radius:18px;font-size:13px;line-height:1.6}
+        .notice{background:var(--green-soft);color:var(--green-dark)}
+        .error-box{background:#ffe4df;color:#b42318}
+
+        .form-card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 4px 14px rgba(22,39,72,.05)}
+        .form-group{margin-bottom:16px}
+        .form-group:last-child{margin-bottom:0}
+        .form-group label{display:block;margin-bottom:8px;font-size:13px;font-weight:700}
+        .form-group select,.form-group textarea{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;font:inherit;font-size:14px;color:inherit}
+        .form-group select:focus,.form-group textarea:focus{outline:none;border-color:var(--green)}
+        .form-group select:disabled{background:#f3f6f4;color:var(--muted)}
+        .form-group textarea{resize:vertical;min-height:120px}
+        .alert-error{color:#b42318;font-size:12.5px;margin-top:6px}
+
+        #map{position:relative;z-index:0;isolation:isolate;height:260px;width:100%;border-radius:18px;overflow:hidden;border:1px solid var(--line)}
+        .leaflet-container{z-index:0;font:inherit}
+        .map-info{margin-top:10px;padding:10px 12px;background:var(--green-soft);border-radius:14px;color:var(--green-dark);font-size:12.5px;line-height:1.5}
+
+        .btn-mulai{width:100%;margin-top:16px;padding:14px;border:0;border-radius:16px;font:inherit;font-size:15px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,var(--green),var(--green-deep));box-shadow:0 10px 22px rgba(61,158,113,.3)}
+        .btn-mulai:hover{filter:brightness(1.06)}
     </style>
 </head>
-<body>
+<body class="in-phone">
+<div class="phone">
+    <div class="screen">
 
-<div class="container">
-    {{-- Form Keluhan --}}
-    <div class="card">
-        <div style="margin-bottom:15px;">
-            <a href="javascript:history.back()" class="btn-kembali">
-                Kembali
-            </a>
-        </div>
-        <h2>Form Keluhan</h2>
-        <p>Silakan sampaikan kendala yang terjadi pada stasiun charging.</p>
-        @if(session('success'))
-            <div class="alert-success">
-                {{ session('success') }}
-            </div>
-        @endif
-        @if($errors->any())
-            <div class="alert-success" style="background:#fee2e2;color:#991b1b;">
-                Terdapat kesalahan pada pengisian form. Silakan periksa kembali.
-            </div>
-        @endif
-        <form action="{{ route('pengemudi.keluhan.store') }}" method="POST">
-            @csrf
-
-            {{-- Pilih Stasiun --}}
-            <div class="form-group">
-                <label for="id_station">Lokasi Stasiun</label>
-                <select name="id_station" id="id_station" required>
-                    <option value="">-- Pilih Lokasi Stasiun --</option>
-                    @foreach($stations as $station)
-                        <option
-                            value="{{ $station->id_station }}"
-                            data-lat="{{ $station->latitude }}"
-                            data-lng="{{ $station->longitude }}"
-                            data-alamat="{{ $station->alamat }}"
-                            {{ old('id_station') == $station->id_station ? 'selected' : '' }}
-                        >
-                            {{ $station->nama_st }} - {{ $station->alamat }}
-                        </option>
-                    @endforeach
-                </select>
-                @error('id_station')
-                    <div class="alert-error">{{ $message }}</div>
-                @enderror
-            </div>
-
-            {{-- Peta --}}
-            <div class="form-group">
-                <label>Lokasi Stasiun pada Peta</label>
-                <div id="map" style="height: 400px; width: 100%; border-radius: 12px;"></div>
-                <div id="mapInfo" style="margin-top:10px; font-size:14px;"></div>
-                    Pilih stasiun terlebih dahulu untuk melihat lokasinya pada peta.
+        {{-- HEADER --}}
+        <div class="hero">
+            <div class="hero-top">
+                <div class="top-row">
+                    <a href="javascript:history.back()" class="back-btn" title="Kembali" aria-label="Kembali">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                    </a>
+                    <div>
+                        <small>Sistem Manajemen Charging EV</small>
+                        <h1>Form Keluhan 📩</h1>
+                    </div>
                 </div>
             </div>
+            <p class="sub">Silakan sampaikan kendala yang terjadi pada stasiun charging.</p>
+        </div>
 
-            {{-- Pilih Charger --}}
-            <div class="form-group">
-                <label for="id_charger">Jenis Charger</label>
-                <select name="id_charger" id="id_charger" required disabled>
-                    <option value="">-- Pilih Jenis Charger --</option>
-                </select>
-                @error('id_charger')
-                    <div class="alert-error">{{ $message }}</div>
-                @enderror
-            </div>
+        <div class="body">
 
-            {{-- Isi Keluhan --}}
-            <div class="form-group">
-                <label for="isi_pengaduan">Isi Keluhan</label>
-                <textarea
-                    name="isi_pengaduan"
-                    id="isi_pengaduan"
-                    placeholder="Tuliskan kendala yang terjadi pada stasiun atau charger..."
-                    required
-                >{{ old('isi_pengaduan') }}</textarea>
+            @if(session('success'))
+                <div class="notice">{{ session('success') }}</div>
+            @endif
+            @if($errors->any())
+                <div class="error-box">
+                    Terdapat kesalahan pada pengisian form. Silakan periksa kembali.
+                </div>
+            @endif
 
-                @error('isi_pengaduan')
-                    <div class="alert-error">{{ $message }}</div>
-                @enderror
-            </div>
-            <button type="submit">Kirim Keluhan</button>
-        </form>
+            <form action="{{ route('pengemudi.keluhan.store') }}" method="POST">
+                @csrf
+                <div class="form-card">
+
+                    {{-- Pilih Stasiun --}}
+                    <div class="form-group">
+                        <label for="id_station">Lokasi Stasiun</label>
+                        <select name="id_station" id="id_station" required>
+                            <option value="">-- Pilih Lokasi Stasiun --</option>
+                            @foreach($stations as $station)
+                                <option
+                                    value="{{ $station->id_station }}"
+                                    data-lat="{{ $station->latitude }}"
+                                    data-lng="{{ $station->longitude }}"
+                                    data-alamat="{{ $station->alamat }}"
+                                    {{ old('id_station') == $station->id_station ? 'selected' : '' }}
+                                >
+                                    {{ $station->nama_st }} - {{ $station->alamat }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('id_station')
+                            <div class="alert-error">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    {{-- Peta --}}
+                    <div class="form-group">
+                        <label>Lokasi Stasiun pada Peta</label>
+                        <div id="map"></div>
+                        <div class="map-info" id="mapInfo">
+                            Pilih stasiun terlebih dahulu untuk melihat lokasinya pada peta.
+                        </div>
+                    </div>
+
+                    {{-- Pilih Charger --}}
+                    <div class="form-group">
+                        <label for="id_charger">Jenis Charger</label>
+                        <select name="id_charger" id="id_charger" required disabled>
+                            <option value="">-- Pilih Jenis Charger --</option>
+                        </select>
+                        @error('id_charger')
+                            <div class="alert-error">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    {{-- Isi Keluhan --}}
+                    <div class="form-group">
+                        <label for="isi_pengaduan">Isi Keluhan</label>
+                        <textarea
+                            name="isi_pengaduan"
+                            id="isi_pengaduan"
+                            placeholder="Tuliskan kendala yang terjadi pada stasiun atau charger..."
+                            required
+                        >{{ old('isi_pengaduan') }}</textarea>
+                        @error('isi_pengaduan')
+                            <div class="alert-error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-mulai">Kirim Keluhan</button>
+            </form>
+
+        </div>
     </div>
 </div>
 
-{{-- Leaflet JS --}}
+{{-- Leaflet JS (harus dimuat sebelum script di bawah) --}}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
     const stations = @json($stations);
     const chargers = @json($chargers);
-    console.log('Data stations:', stations);
-    console.log('Data chargers:', chargers);
-    console.log('Dropdown stasiun:', dropdownStasiun);
-    console.log('Dropdown charger:', document.getElementById('id_charger'));
+
     const map = L.map('map').setView([-7.5661230, 110.8234560], 13);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap'
@@ -341,6 +212,7 @@
         if (!stasiun) return;
         const lat = parseFloat(stasiun.latitude);
         const lng = parseFloat(stasiun.longitude);
+        if (isNaN(lat) || isNaN(lng)) return;
         map.setView([lat, lng], 16);
         const marker = markerStasiun.find(m => {
             const posisi = m.getLatLng();
@@ -409,9 +281,6 @@
             String(charger.id_station) === String(idStasiun)
         );
 
-        console.log('Stasiun dipilih:', idStasiun);
-        console.log('Charger yang sesuai:', chargerSesuai);
-
         // Jika charger tidak tersedia
         if (chargerSesuai.length === 0) {
             dropdownCharger.innerHTML =
@@ -427,7 +296,7 @@
             option.textContent =
                 charger.kd_charger +
                 ' - ' +
-                charger.nm_konektor +
+                charger.nama_konektor +
                 ' (' +
                 charger.jenis_charging +
                 ', ' +
@@ -458,7 +327,7 @@
             mapInfo.innerHTML = 'Sedang mendeteksi lokasi Anda...';
         }
         navigator.geolocation.getCurrentPosition(
-            function(posisi) {
+            function (posisi) {
                 const lat = posisi.coords.latitude;
                 const lng = posisi.coords.longitude;
                 lokasiPengemudi = [lat, lng];
@@ -472,9 +341,7 @@
                 markerPengemudi = L.marker(lokasiPengemudi, {
                     icon: iconPengemudi
                 }).addTo(map);
-                markerPengemudi.bindPopup(
-                    '<b>Lokasi Anda</b>'
-                );
+                markerPengemudi.bindPopup('<b>Lokasi Anda</b>');
 
                 // Urutkan stasiun berdasarkan jarak
                 urutkanStasiunTerdekat(lat, lng);
@@ -497,10 +364,10 @@
                         'Lokasi Anda berhasil ditemukan. Pin biru menunjukkan lokasi Anda dan pin merah menunjukkan stasiun charging.';
                 }
             },
-            function(error) {
+            function (error) {
                 tampilkanStasiun();
                 if (mapInfo) {
-                    switch(error.code) {
+                    switch (error.code) {
                         case 1:
                             mapInfo.innerHTML =
                                 'Izin lokasi ditolak. Aktifkan izin lokasi pada browser Anda.';
@@ -522,7 +389,7 @@
                 // Peta tetap menampilkan stasiun
                 if (markerStasiun.length > 0) {
                     const bounds = L.featureGroup(markerStasiun).getBounds();
-                    map.fitBounds(bounds, {padding: [40, 40]});
+                    map.fitBounds(bounds, { padding: [40, 40] });
                 }
             },
             {
@@ -536,17 +403,11 @@
     // Tampilkan stasiun terlebih dahulu
     tampilkanStasiun();
 
+    // Isi dropdown charger kalau stasiun sudah terpilih (mis. setelah error validasi)
+    filterCharger();
+
     // Jalankan deteksi lokasi
     deteksiLokasiPengemudi();
-
-    // Ketika dropdown stasiun berubah
-    if (dropdownStasiun) {
-        dropdownStasiun.addEventListener('change', function() {
-            pilihStasiun(this.value);
-        });
-    }
 </script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
 </body>
 </html>

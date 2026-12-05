@@ -97,7 +97,7 @@ class OperatorController extends Controller
         $keluhan = DB::table('keluhan')
             ->leftJoin('charging_station', 'keluhan.id_station', '=', 'charging_station.id_station')
             ->leftJoin('pengemudi', 'keluhan.id_pengemudi', '=', 'pengemudi.id_pengemudi')
-            ->leftJoin('user', 'pengemudi.user_id', '=', 'user.id_user')
+            ->leftJoin('user', 'pengemudi.id_user', '=', 'user.id_user')
             ->whereIn('keluhan.id_station', $stationIds)
             ->select(
                 'keluhan.created_at',

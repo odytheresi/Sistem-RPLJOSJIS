@@ -439,8 +439,8 @@
                 label: 'Charger', title: 'Unit Charger', link: '/operator/charger', data: chargers,
                 head: ['Kode', 'Stasiun', 'Konektor', 'Daya', 'Status'],
                 cells: c => ['<strong>' + esc(c.kd_charger) + '</strong>', esc(stationOf(c)),
-                             esc(c.tipe_konektor ? c.tipe_konektor.nm_konektor : '-'), esc(c.daya_maks ?? c.daya) + ' kW', badge(c.status ?? 'Tersedia')],
-                search: c => [c.kd_charger, stationOf(c), c.tipe_konektor ? c.tipe_konektor.nm_konektor : '', c.status].join(' '),
+                             esc(c.tipe_konektor ? c.tipe_konektor.nasma_konektor : '-'), esc(c.daya_maks ?? c.daya) + ' kW', badge(c.status ?? 'Tersedia')],
+                search: c => [c.kd_charger, stationOf(c), c.tipe_konektor ? c.tipe_konektor.nama_konektor : '', c.status].join(' '),
                 detail: c => ({ 'Kode Charger': c.kd_charger, 'Stasiun': stationOf(c), 'Konektor': c.tipe_konektor ? c.tipe_konektor.nm_konektor : '-',
                                 'Daya Maks': (c.daya_maks ?? c.daya) + ' kW', 'Status': c.status ?? 'Tersedia' })
             },

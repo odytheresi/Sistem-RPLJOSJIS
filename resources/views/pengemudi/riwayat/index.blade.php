@@ -1,535 +1,238 @@
-<style>
-    * {
-        box-sizing: border-box;
-    }
-    .riwayat-container {
-        max-width: 1000px;
-        margin: 30px auto;
-        padding: 20px;
-        padding-bottom: 100px;
-    }
-    .riwayat-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 25px;
-        gap: 12px;
-    }
-    .riwayat-header h2 {
-        margin: 0;
-        color: #1e293b;
-        font-size: 25px;
-        font-weight: 700;
-    }
-    .riwayat-header p {
-        margin: 6px 0 0;
-        color: #64748b;
-        font-size: 13px;
-    }
-    .btn-kembali {
-        background: #f1f5f9;
-        color: #334155;
-        padding: 10px 16px;
-        border-radius: 9px;
-        text-decoration: none;
-        font-size: 13px;
-        font-weight: 600;
-        transition: 0.2s;
-        white-space: nowrap;
-    }
-    .btn-kembali:hover {
-        background: #e2e8f0;
-    }
-    .riwayat-card {
-        background: #fff;
-        border: 1px solid #e2e8f0;
-        border-radius: 15px;
-        padding: 22px;
-        margin-bottom: 18px;
-        box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
-        transition: 0.2s;
-    }
-    .riwayat-card:hover {
-        box-shadow: 0 7px 20px rgba(15, 23, 42, 0.08);
-        transform: translateY(-2px);
-    }
-    .riwayat-card-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 12px;
-        padding-bottom: 17px;
-        border-bottom: 1px solid #edf0f4;
-        margin-bottom: 18px;
-    }
-    .sesi-title {
-        margin: 0;
-        color: #1e293b;
-        font-size: 17px;
-        font-weight: 700;
-    }
-    .sesi-tanggal {
-        color: #94a3b8;
-        font-size: 12px;
-        margin-top: 5px;
-    }
-    .status {
-        display: inline-block;
-        padding: 6px 11px;
-        border-radius: 20px;
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: capitalize;
-        white-space: nowrap;
-    }
-    .selesai, .berhasil {
-        background: #dcfce7;
-        color: #15803d;
-    }
-    .berlangsung, .menunggu {
-        background: #fef3c7;
-        color: #a16207;
-    }
-    .dibatalkan, .gagal {
-        background: #fee2e2;
-        color: #b91c1c;
-    }
-    .riwayat-info {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 15px;
-    }
-    .info-item {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 12px;
-        background: #f8fafc;
-        border-radius: 10px;
-        min-width: 0;
-    }
-    .info-icon {
-        width: 38px;
-        height: 38px;
-        flex-shrink: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: #eaf1ff;
-        border-radius: 9px;
-        font-size: 18px;
-    }
-    .info-text {
-        min-width: 0;
-    }
-    .info-text small {
-        display: block;
-        color: #94a3b8;
-        font-size: 11px;
-        margin-bottom: 4px;
-    }
-    .info-text strong {
-        display: block;
-        color: #334155;
-        font-size: 13px;
-        font-weight: 600;
-        overflow-wrap: anywhere;
-    }
-    .riwayat-summary {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
-        margin-top: 15px;
-    }
-    .summary-item {
-        background: #f1f5f9;
-        padding: 14px;
-        border-radius: 10px;
-    }
-    .summary-item small {
-        display: block;
-        color: #64748b;
-        font-size: 11px;
-        margin-bottom: 6px;
-    }
-    .summary-item strong {
-        color: #1e293b;
-        font-size: 16px;
-    }
-    .biaya-box {
-        background: #eff6ff;
-        border: 1px solid #dbeafe;
-        border-radius: 11px;
-        padding: 16px;
-        margin-top: 16px;
-    }
-    .biaya-box small {
-        display: block;
-        color: #64748b;
-        font-size: 12px;
-        margin-bottom: 5px;
-    }
-    .biaya-box strong {
-        color: #1d4ed8;
-        font-size: 23px;
-        font-weight: 800;
-    }
-    .status-pembayaran {
-        margin-top: 16px;
-        padding-top: 15px;
-        border-top: 1px solid #edf0f4;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 10px;
-    }
-    .status-pembayaran strong {
-        color: #475569;
-        font-size: 13px;
-    }
-    .riwayat-actions {
-        margin-top: 16px;
-        display: flex;
-        justify-content: flex-end;
-    }
-    .btn-bukti, .btn-bayar {
-        display: inline-block;
-        padding: 11px 17px;
-        border-radius: 9px;
-        text-decoration: none;
-        font-size: 13px;
-        font-weight: 600;
-        transition: 0.2s;
-    }
-    .btn-bukti {
-        background: #2563eb;
-        color: white;
-    }
-    .btn-bukti:hover {
-        background: #1d4ed8;
-    }
-    .btn-bayar {
-        background: #16a34a;
-        color: white;
-    }
-    .btn-bayar:hover {
-        background: #15803d;
-    }
-    .kosong {
-        text-align: center;
-        background: white;
-        padding: 50px 20px;
-        border-radius: 15px;
-        border: 1px solid #e2e8f0;
-        color: #64748b;
-    }
-    .kosong-icon {
-        font-size: 42px;
-        margin-bottom: 12px;
-    }
-    .kosong h3 {
-        color: #334155;
-        margin: 0 0 8px;
-    }
-    .kosong p {
-        font-size: 13px;
-        margin: 0;
-    }
-    @media (max-width: 600px) {
-        .riwayat-container {
-            padding: 15px;
-            margin-top: 20px;
-        }
-        .riwayat-header {
-            align-items: flex-start;
-        }
-        .riwayat-header h2 {
-            font-size: 21px;
-        }
-        .riwayat-card {
-            padding: 16px;
-        }
-        .riwayat-card-header {
-            align-items: flex-start;
-        }
-        .riwayat-info {
-            grid-template-columns: 1fr;
-            gap: 10px;
-        }
-        .riwayat-summary {
-            grid-template-columns: 1fr 1fr;
-        }
-        .status-pembayaran {
-            align-items: flex-start;
-        }
-        .riwayat-actions {
-            justify-content: stretch;
-        }
-        .riwayat-actions a {
-            text-align: center;
-            width: 100%;
-        }
-        .btn-kembali {
-            padding: 9px 11px;
-        }
-    }
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Riwayat Aktivitas</title>
+    @include('pengemudi.partials.phone-style')
+    <style>
+        /* Sembunyikan tombol Profil di navigasi bawah (sama seperti halaman lain) */
+        .phone > :not(.screen) a[href*="profile"]{display:none !important}
 
-/* Tab Riwayat */
-.tab-menu {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 22px;
-    border-bottom: 2px solid #e2e8f0;
-}
+        .phone *{box-sizing:border-box}
+        .phone .hero{height:auto !important;min-height:0 !important;padding-bottom:22px !important}
+        .phone .body{margin-top:0 !important;padding-top:16px !important}
+        .hero .sub{margin:8px 0 0;font-size:12.5px;line-height:1.5;opacity:.92}
+        .phone p{font-size:13px;line-height:1.5}
 
-.tab-btn {
-    border: none;
-    background: transparent;
-    color: #64748b;
-    padding: 13px 18px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    border-bottom: 3px solid transparent;
-    margin-bottom: -2px;
-}
+        /* Header */
+        .top-row{display:flex;align-items:center;gap:12px}
+        .back-btn{width:40px;height:40px;border-radius:14px;background:rgba(255,255,255,.2);color:#fff;display:grid;place-items:center;flex-shrink:0}
+        .back-btn:hover{background:rgba(255,255,255,.32)}
+        .back-btn svg{width:20px;height:20px}
 
-.tab-btn.active {
-    color: #2563eb;
-    border-bottom-color: #2563eb;
-}
+        /* Tab */
+        .tab-menu{display:flex;gap:8px;margin-bottom:16px;padding:5px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 4px 14px rgba(22,39,72,.05)}
+        .tab-btn{flex:1;border:0;background:transparent;color:var(--muted);padding:11px 8px;border-radius:12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;transition:.2s}
+        .tab-btn.active{background:linear-gradient(135deg,var(--green),var(--green-deep));color:#fff;box-shadow:0 8px 18px rgba(61,158,113,.28)}
+        .tab-content{display:none}
+        .tab-content.active{display:block}
 
-.tab-content {
-    display: none;
-}
+        /* Warna status */
+        .status{display:inline-block;padding:4px 10px;border-radius:8px;font-size:11px;font-weight:700;text-transform:capitalize;white-space:nowrap}
+        .selesai,.berhasil{background:#dcfce7;color:#15803d}
+        .berlangsung,.diproses{background:#dbeafe;color:#1d4ed8}
+        .menunggu{background:#ffedd5;color:#9a3412}
+        .dibatalkan,.gagal,.ditolak{background:#fee2e2;color:#b91c1c}
 
-.tab-content.active {
-    display: block;
-}
+        /* Daftar transaksi (ringkas) */
+        .trx{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:10px;box-shadow:0 4px 14px rgba(22,39,72,.05);cursor:pointer;transition:.2s}
+        .trx:hover,.trx:focus{outline:none;border-color:var(--green);transform:translateY(-1px)}
+        .trx-stat{font-size:11.5px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;margin-bottom:8px}
+        .trx-stat.selesai{color:#15803d;background:none}
+        .trx-stat.berlangsung{color:#1d4ed8;background:none}
+        .trx-stat.menunggu{color:#9a3412;background:none}
+        .trx-stat.dibatalkan,.trx-stat.gagal{color:#b91c1c;background:none}
+        .trx-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+        .trx-judul{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.45;overflow-wrap:anywhere}
+        .trx-judul span{display:block;font-weight:500;font-size:12.5px;color:var(--muted)}
+        .trx-nominal{font-size:14px;font-weight:800;white-space:nowrap}
+        .trx-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:11.5px;color:var(--muted)}
+        .trx-foot .belum{color:#9a3412;font-weight:700}
 
-/* Card riwayat keluhan */
-.keluhan-card {
-    background: #fff;
-    border: 1px solid #e2e8f0;
-    border-radius: 15px;
-    padding: 22px;
-    margin-bottom: 18px;
-    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
-}
+        /* Keluhan (ringkas) */
+        .keluhan-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:10px;box-shadow:0 4px 14px rgba(22,39,72,.05)}
+        .keluhan-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}
+        .sesi-title{margin:0;font-size:14px;font-weight:800}
+        .keluhan-tanggal{color:var(--muted);font-size:12px;margin-top:4px}
+        .keluhan-isi{background:var(--green-soft);padding:12px 14px;border-radius:14px;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+        .keluhan-tanggapan{margin-top:10px;background:#fff;border:1.5px solid var(--green);padding:12px 14px;border-radius:14px;font-size:13px;line-height:1.6;color:var(--green-dark)}
 
-.keluhan-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 15px;
-}
+        /* Kosong */
+        .kosong{text-align:center;background:#fff;padding:36px 20px;border-radius:20px;border:1px solid var(--line);color:var(--muted)}
+        .kosong-icon{font-size:40px;margin-bottom:10px}
+        .kosong h3{margin:0 0 8px;font-size:15px;color:var(--green-dark)}
+        .kosong p{font-size:13px;margin:0}
 
-.keluhan-tanggal {
-    font-size: 12px;
-    color: #94a3b8;
-    margin-top: 5px;
-}
+        /* Detail transaksi (bottom sheet) */
+        .sheet{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);justify-content:center;align-items:flex-end}
+        .sheet.buka{display:flex}
+        .sheet-isi{position:relative;width:100%;max-width:430px;max-height:88vh;overflow-y:auto;background:#fff;border-radius:24px 24px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px));animation:naik .22s ease}
+        @keyframes naik{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+        .sheet-tutup{position:absolute;right:16px;top:10px;font-size:26px;line-height:1;border:0;background:none;color:var(--muted);cursor:pointer}
+        .sheet-isi h3{margin:0 0 4px;font-size:16px}
+        .sheet-tgl{font-size:12px;color:var(--muted);margin-bottom:12px}
+        .sheet-total{background:var(--green-soft);border:1.5px solid var(--green);border-radius:16px;padding:12px 14px;margin:12px 0}
+        .sheet-total small{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+        .sheet-total strong{color:var(--green-dark);font-size:22px;font-weight:800}
+        .d-row{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}
+        .d-row:last-of-type{border-bottom:0}
+        .d-row span:first-child{color:var(--muted)}
+        .d-row strong,.d-row b{text-align:right;font-weight:700;overflow-wrap:anywhere}
+        .btn-bukti,.btn-bayar{display:block;width:100%;margin-top:14px;padding:13px;border-radius:16px;text-align:center;font-size:14px;font-weight:700;color:#fff}
+        .btn-bayar{background:linear-gradient(135deg,var(--green),var(--green-deep));box-shadow:0 10px 22px rgba(61,158,113,.3)}
+        .btn-bukti{background:var(--green-dark)}
+    </style>
+</head>
+<body class="in-phone">
+<div class="phone">
+    <div class="screen">
 
-.keluhan-isi {
-    background: #f8fafc;
-    padding: 15px;
-    border-radius: 10px;
-    color: #334155;
-    font-size: 14px;
-    line-height: 1.6;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-.keluhan-tanggapan {
-    margin-top: 15px;
-    background: #eff6ff;
-    padding: 15px;
-    border-radius: 10px;
-    color: #334155;
-    font-size: 13px;
-    line-height: 1.6;
-}
-.status.diproses {
-    background: #dbeafe;
-    color: #1d4ed8;
-}
-.status.ditolak {
-    background: #fee2e2;
-    color: #b91c1c;
-}
-@media (max-width: 600px) {
-    .tab-menu {
-        gap: 0;
-    }
-    .tab-btn {
-        flex: 1;
-        padding: 12px 8px;
-        font-size: 12px;
-    }
-    .keluhan-card {
-        padding: 16px;
-    }
-    .keluhan-header {
-        align-items: flex-start;
-    }
-}
-
-</style>
-<div class="riwayat-container">
-    <div class="riwayat-header">
-        <div>
-            <h2>Riwayat Aktivitas</h2>
-            <p>Lihat riwayat charging dan keluhan kamu.</p>
-        </div>
-        <a href="{{ route('pengemudi.dashboard') }}" class="btn-kembali">
-            ← Kembali
-        </a>
-    </div>
-    <div class="tab-menu">
-        <button type="button" class="tab-btn active" onclick="bukaTab('charging', this)">
-            ⚡ Riwayat Charging
-        </button>
-        <button type="button" class="tab-btn" onclick="bukaTab('keluhan', this)">
-            📋 Riwayat Keluhan
-        </button>
-    </div>
-    <div id="tab-charging" class="tab-content active">
-
-    @forelse ($riwayat as $item)
-        <div class="riwayat-card">
-            <div class="riwayat-card-header">
-                <div>
-                    <h3 class="sesi-title">
-                        Sesi Charging #{{ $item->id_sesi }}
-                    </h3>
-                    <div class="sesi-tanggal">
-                        📅 {{ \Carbon\Carbon::parse($item->wkt_mulai)->format('d M Y, H:i') }}
-                    </div>
-                </div>
-                <span class="status {{ $item->status }}">
-                    {{ ucfirst($item->status) }}
-                </span>
-            </div>
-            <div class="riwayat-info">
-                <div class="info-item">
-                    <div class="info-icon">🚗</div>
-                    <div class="info-text">
-                        <small>Kendaraan</small>
-                        <strong>
-                            {{ $item->merk }} {{ $item->model }}
-                            ({{ $item->no_plat }})
-                        </strong>
-                    </div>
-                </div>
-                <div class="info-item">
-                    <div class="info-icon">📍</div>
-                    <div class="info-text">
-                        <small>Stasiun Charging</small>
-                        <strong>{{ $item->nama_st }}</strong>
-                    </div>
-                </div>
-                <div class="info-item">
-                    <div class="info-icon">⚡</div>
-                    <div class="info-text">
-                        <small>Charger</small>
-                        <strong>{{ $item->kd_charger }}</strong>
-                    </div>
-                </div>
-                <div class="info-item">
-                    <div class="info-icon">🔋</div>
-                    <div class="info-text">
-                        <small>Energi Digunakan</small>
-                        <strong>
-                            {{ number_format($item->energi_pakai, 2, ',', '.') }} kWh
-                        </strong>
-                    </div>
-                </div>
-            </div>
-            <div class="riwayat-summary">
-                <div class="summary-item">
-                    <small>⏱ Durasi Charging</small>
-                    <strong>{{ $item->durasi ?? 0 }} menit</strong>
-                </div>
-                <div class="summary-item">
-                    <small>💳 Status Pembayaran</small>
-                    <strong>
-                        <span class="status {{ $item->status_byr ?? 'menunggu' }}">
-                            {{ ucfirst($item->status_byr ?? 'Belum ada transaksi') }}
-                        </span>
-                    </strong>
-                </div>
-            </div>
-            <div class="biaya-box">
-                <small>Total Biaya Charging</small>
-                <strong>
-                    Rp {{ number_format($item->total_bayar ?? 0, 0, ',', '.') }}
-                </strong>
-            </div>
-            {{-- Tombol pembayaran --}}
-            @if ($item->status_byr == 'menunggu' && $item->id_transaksi)
-                <div class="riwayat-actions">
-                    <a href="{{ route('pengemudi.pembayaran.index') }}"
-                       class="btn-bayar">
-                        Bayar Sekarang →
+        <!-- HEADER -->
+        <div class="hero">
+            <div class="hero-top">
+                <div class="top-row">
+                    <a href="{{ route('pengemudi.dashboard') }}" class="back-btn" title="Kembali" aria-label="Kembali">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
                     </a>
-                </div>
-            {{-- Tombol bukti pembayaran --}}
-            @elseif ($item->status_byr == 'berhasil' && $item->id_transaksi)
-                <div class="riwayat-actions">
-                    <a href="{{ route('pengemudi.pembayaran.bukti', ['id' => $item->id_transaksi]) }}"
-                       class="btn-bukti">
-                        Lihat Bukti Pembayaran →
-                    </a>
-                </div>
-            @endif
-        </div>
-    @empty
-        <div class="kosong">
-            <div class="kosong-icon">⚡</div>
-            <h3>Belum Ada Riwayat Charging</h3>
-            <p>Riwayat sesi charging kamu akan muncul di sini.</p>
-        </div>
-
-    <div id="tab-keluhan" class="tab-content">
-        @forelse ($keluhan as $item)
-            <div class="keluhan-card">
-                <div class="keluhan-header">
                     <div>
-                        <h3 class="sesi-title">
-                            Keluhan #{{ $item->id_keluhan }}
-                        </h3>
-                        <div class="keluhan-tanggal">
-                            📅
-                            {{ $item->waktu_kirim?->format('d M Y, H:i') }}
+                        <small>Sistem Manajemen Charging EV</small>
+                        <h1>Riwayat Aktivitas 🕘</h1>
+                    </div>
+                </div>
+            </div>
+            <p class="sub">Lihat riwayat charging dan keluhan kamu.</p>
+        </div>
+
+        <div class="body">
+
+            <div class="tab-menu">
+                <button type="button" class="tab-btn active" onclick="bukaTab('charging', this)">
+                    ⚡ Riwayat Charging
+                </button>
+                <button type="button" class="tab-btn" onclick="bukaTab('keluhan', this)">
+                    📋 Riwayat Keluhan
+                </button>
+            </div>
+
+            {{-- TAB CHARGING --}}
+            <div id="tab-charging" class="tab-content active">
+                @forelse ($riwayat as $item)
+                    @php
+                        $durasiMenit = (int) ($item->durasi ?? 0);
+                        $durasiTeks  = $durasiMenit > 0 ? $durasiMenit . ' menit' : '< 1 menit';
+                        $statusByr   = $item->status_byr ?? 'menunggu';
+                    @endphp
+
+                    {{-- Baris ringkas --}}
+                    <div class="trx" role="button" tabindex="0"
+                         onclick="bukaSheet('sheet-{{ $item->id_sesi }}')"
+                         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bukaSheet('sheet-{{ $item->id_sesi }}')}">
+                        <div class="trx-stat {{ $item->status }}">{{ $item->status }}</div>
+                        <div class="trx-row">
+                            <div class="trx-judul">
+                                {{ $item->nama_st }}
+                                <span>{{ $item->merk }} {{ $item->model }} · {{ $item->kd_charger }}</span>
+                            </div>
+                            <div class="trx-nominal">-Rp{{ number_format($item->total_bayar ?? 0, 0, ',', '.') }}</div>
+                        </div>
+                        <div class="trx-foot">
+                            <span>{{ \Carbon\Carbon::parse($item->wkt_mulai)->format('d M Y, H:i') }}</span>
+                            @if ($item->status_byr == 'menunggu' && $item->id_transaksi)
+                                <span class="belum">Belum dibayar</span>
+                            @else
+                                <span>Lihat detail ›</span>
+                            @endif
                         </div>
                     </div>
-                    <span class="status {{ $item->status }}">
-                        {{ ucfirst($item->status) }}
-                    </span>
-                </div>
-                <div class="keluhan-isi">
-                    {{ $item->isi_pengaduan }}
-                </div>
-                <div class="keluhan-tanggapan">
-                    <strong>💬 Tanggapan Operator</strong>
-                    <div style="margin-top:8px;">
-                        {{ $item->tanggapan ?? 'Belum ada tanggapan dari Operator.' }}
+
+                    {{-- Detail transaksi --}}
+                    <div class="sheet" id="sheet-{{ $item->id_sesi }}" onclick="tutupJikaLuar(event, this)">
+                        <div class="sheet-isi">
+                            <button type="button" class="sheet-tutup" onclick="tutupSheet(this.closest('.sheet'))" aria-label="Tutup">&times;</button>
+                            <h3>Sesi Charging #{{ $item->id_sesi }}</h3>
+                            <div class="sheet-tgl">📅 {{ \Carbon\Carbon::parse($item->wkt_mulai)->format('d M Y, H:i') }}</div>
+                            <span class="status {{ $item->status }}">{{ ucfirst($item->status) }}</span>
+
+                            <div class="sheet-total">
+                                <small>Total Biaya Charging</small>
+                                <strong>Rp {{ number_format($item->total_bayar ?? 0, 0, ',', '.') }}</strong>
+                            </div>
+
+                            <div class="d-row"><span>🚗 Kendaraan</span><strong>{{ $item->merk }} {{ $item->model }} ({{ $item->no_plat }})</strong></div>
+                            <div class="d-row"><span>📍 Stasiun Charging</span><strong>{{ $item->nama_st }}</strong></div>
+                            <div class="d-row"><span>⚡ Charger</span><strong>{{ $item->kd_charger }}</strong></div>
+                            <div class="d-row"><span>🔋 Energi Digunakan</span><strong>{{ number_format($item->energi_pakai, 2, ',', '.') }} kWh</strong></div>
+                            <div class="d-row"><span>⏱ Durasi Charging</span><strong>{{ $durasiTeks }}</strong></div>
+                            <div class="d-row">
+                                <span>💳 Status Pembayaran</span>
+                                <b><span class="status {{ $statusByr }}">{{ ucfirst($item->status_byr ?? 'Belum ada transaksi') }}</span></b>
+                            </div>
+
+                            {{-- Tombol pembayaran --}}
+                            @if ($item->status_byr == 'menunggu' && $item->id_transaksi)
+                                <a href="{{ route('pengemudi.pembayaran.index') }}" class="btn-bayar">
+                                    Bayar Sekarang →
+                                </a>
+                            {{-- Tombol bukti pembayaran --}}
+                            @elseif ($item->status_byr == 'berhasil' && $item->id_transaksi)
+                                <a href="{{ route('pengemudi.pembayaran.bukti', ['id' => $item->id_transaksi]) }}" class="btn-bukti">
+                                    Lihat Bukti Pembayaran →
+                                </a>
+                            @endif
+                        </div>
                     </div>
-                </div>
+                @empty
+                    <div class="kosong">
+                        <div class="kosong-icon">⚡</div>
+                        <h3>Belum Ada Riwayat Charging</h3>
+                        <p>Riwayat sesi charging kamu akan muncul di sini.</p>
+                    </div>
+                @endforelse
             </div>
-        @empty
-            <div class="kosong">
-                <div class="kosong-icon">📋</div>
-                <h3>Belum Ada Riwayat Keluhan</h3>
-                <p>Keluhan yang kamu kirim akan muncul di sini.</p>
+
+            {{-- TAB KELUHAN --}}
+            <div id="tab-keluhan" class="tab-content">
+                @forelse ($keluhan as $item)
+                    <div class="keluhan-card">
+                        <div class="keluhan-header">
+                            <div>
+                                <h3 class="sesi-title">Keluhan #{{ $item->id_keluhan }}</h3>
+                                <div class="keluhan-tanggal">
+                                    📅
+                                    {{ $item->waktu_kirim?->format('d M Y, H:i') }}
+                                </div>
+                            </div>
+                            <span class="status {{ $item->status }}">
+                                {{ ucfirst($item->status) }}
+                            </span>
+                        </div>
+                        <div class="keluhan-isi">
+                            {{ $item->isi_pengaduan }}
+                        </div>
+                        <div class="keluhan-tanggapan">
+                            <strong>💬 Tanggapan Operator</strong>
+                            <div style="margin-top:8px;">
+                                {{ $item->tanggapan ?? 'Belum ada tanggapan dari Operator.' }}
+                            </div>
+                        </div>
+                    </div>
+                @empty
+                    <div class="kosong">
+                        <div class="kosong-icon">📋</div>
+                        <h3>Belum Ada Riwayat Keluhan</h3>
+                        <p>Keluhan yang kamu kirim akan muncul di sini.</p>
+                    </div>
+                @endforelse
             </div>
-        @endforelse
+
+        </div>
     </div>
 
-    @endforelse
+    <!-- NAVIGASI -->
+    @include('pengemudi.partials.bottom-nav')
 </div>
+
 <script>
     function bukaTab(tab, tombol) {
         document.querySelectorAll('.tab-content').forEach(function(item) {
@@ -541,5 +244,21 @@
         document.getElementById('tab-' + tab).classList.add('active');
         tombol.classList.add('active');
     }
+
+    function bukaSheet(id) {
+        document.getElementById(id).classList.add('buka');
+    }
+    function tutupSheet(el) {
+        if (el) el.classList.remove('buka');
+    }
+    function tutupJikaLuar(event, el) {
+        if (event.target === el) tutupSheet(el);
+    }
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            document.querySelectorAll('.sheet.buka').forEach(tutupSheet);
+        }
+    });
 </script>
-@include('pengemudi.partials.bottom-nav')
+</body>
+</html>

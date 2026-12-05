@@ -117,12 +117,9 @@
             ->values()
             ->all();
 
-        $statusTarif = function ($t) use ($tarifBerlakuIds) {
-            if (\Carbon\Carbon::parse($t->berlaku_mulai)->gt(now())) return 'terjadwal';
-            return in_array($t->id, $tarifBerlakuIds) ? 'berlaku' : 'riwayat';
-        };
-        $labelTarif = ['berlaku' => 'Berlaku'];
-        $hitung = ['berlaku' => 0];
+        $statusTarif = fn ($t) => 'berlaku';
+        $labelTarif  = ['berlaku' => 'Berlaku'];
+        $hitung      = ['berlaku' => $tarifs->count()];
         foreach ($tarifs as $t) { $hitung[$statusTarif($t)]++; }
     @endphp
 

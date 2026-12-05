@@ -1,4 +1,3 @@
-
 <style>
     .bottom-nav {
         position: fixed;
@@ -9,16 +8,16 @@
         display: flex;
         justify-content: space-around;
         align-items: center;
-        padding: 10px 4px;
-        box-shadow: 0 -3px 15px rgba(0,0,0,0.10);
+        padding: 10px 4px calc(10px + env(safe-area-inset-bottom));
+        box-shadow: 0 -3px 15px rgba(22, 39, 72, 0.08);
         z-index: 9998;
-        border-top: 1px solid #e2e8f0;
+        border-top: 1px solid #e7ecf3;
     }
     .bottom-nav a {
         flex: 1;
         min-width: 0;
         text-decoration: none;
-        color: #64748b;
+        color: #8390a5;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -32,15 +31,16 @@
         font-size: 21px;
     }
     .bottom-nav a.active {
-        color: #008f72;
+        color: #2f7d59;
         font-weight: bold;
     }
     .bottom-nav a.active .nav-icon {
-        background: #ccfbf1;
+        background: #e0f1e8;
         padding: 5px 12px;
         border-radius: 12px;
     }
-    body {
+    /* Halaman biasa memberi ruang di bawah. Halaman berbingkai HP (body.in-phone) mengatur sendiri lewat .screen */
+    body:not(.in-phone) {
         padding-bottom: 90px !important;
     }
     @media (max-width: 380px) {
@@ -69,18 +69,18 @@
         <span class="nav-icon">📋</span>
         <span>Riwayat</span>
     </a>
-    <a href="{{ route('pengemudi.profile') }}"
+    <!-- <a href="{{ route('pengemudi.profile') }}"
        class="{{ request()->routeIs('pengemudi.profile*') ? 'active' : '' }}">
         <span class="nav-icon">👤</span>
         <span>Profil</span>
-    </a>
+    </a> -->
     <a href="{{ route('pengemudi.station.index') }}"
        class="{{ request()->routeIs('pengemudi.station.*') ? 'active' : '' }}">
         <span class="nav-icon">📍</span>
         <span>Station</span>
     </a>
     <a href="{{ route('pengemudi.kendaraan.index') }}"
-        class="{{ request()->routeIs('pengemudi.kendaraan.*') ? 'active' : '' }}">
+       class="{{ request()->routeIs('pengemudi.kendaraan.*') ? 'active' : '' }}">
         <span class="nav-icon">🚗</span>
         <span>Kendaraan</span>
     </a>

@@ -1,15 +1,53 @@
 <?php
+
 namespace App\Http\Controllers\Pengemudi;
 
 use App\Http\Controllers\Controller;
+use App\Models\Notifikasi;
+use App\Models\TipeKonektor;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
-use App\Models\Notifikasi;
 
 class ChargingController extends Controller
 {
+    // ==========================================
+    // BANTUAN
+    // ==========================================
+
+    /** id_pengemudi milik akun yang login (kendaraan terhubung ke pengemudi, bukan ke user). */
+    private function idPengemudi(): ?int
+    {
+        $id = DB::table('pengemudi')->where('id_user', Auth::id())->value('id_pengemudi');
+
+        return $id ? (int) $id : null;
+    }
+
+    /** Tabel tarifs memakai kolom id & harga_per_kWh; di sini diberi alias agar cocok dengan view. */
+    private function tarifQuery()
+    {
+        return DB::table('tarifs')->select(
+            'id as id_tarif',
+            'id_charger',
+            'berlaku_mulai',
+            'harga_per_kWh as harga_per_kwh'
+        );
+    }
+
+    /** Tarif yang sedang berlaku untuk satu charger (berlaku_mulai kosong dianggap sudah berlaku). */
+    private function tarifBerlaku($idCharger)
+    {
+        return $this->tarifQuery()
+            ->where('id_charger', $idCharger)
+            ->where(function ($q) {
+                $q->whereNull('berlaku_mulai')
+                  ->orWhere('berlaku_mulai', '<=', now()->toDateString());
+            })
+            ->orderByDesc('berlaku_mulai')
+            ->first();
+    }
+
     // ==========================================
     // HALAMAN UTAMA CHARGING
     // ==========================================
@@ -20,22 +58,25 @@ class ChargingController extends Controller
             return redirect()->route('login');
         }
 
-        // Ambil data kendaraan milik pengemudi
-        $kendaraans = DB::table('kendaraans')
-            ->where('id_user', $userId)
+        // Kendaraan milik pengemudi.
+        // Kendaraan tidak terhubung ke tipe konektor. Pengemudi memilih sendiri
+        // tipe konektor yang cocok lewat filter di halaman Charging.
+        $kendaraans = DB::table('kendaraan')
+            ->where('id_pengemudi', $this->idPengemudi())
             ->get();
-        foreach ($kendaraans as $kendaraan) {
-            $kendaraan->id_konektors = DB::table('kendaraan_tipe_konektor')
-                ->where('id_kendaraan', $kendaraan->id_kendaraan)
-                ->pluck('id_konektor');
-        }
 
-        // Ambil data charger yang aktif
+        // Daftar tipe konektor untuk dropdown filter
+        $tipeKonektors = DB::table('tipe_konektor')
+            ->select('id_konektor', 'nama_konektor as nm_konektor', 'jenis_charging')
+            ->orderBy('nama_konektor')
+            ->get();
+
+        // Charger yang tersedia
         $chargers = DB::table('charger as c')
             ->join('charging_station as st', 'c.id_station', '=', 'st.id_station')
             ->join('tipe_konektor as tk', 'c.id_konektor', '=', 'tk.id_konektor')
-            ->where('c.status', 'aktif')
-            ->where('st.status', 'aktif')
+            ->where('c.status', 'tersedia')
+            ->whereRaw('LOWER(st.status) = ?', ['aktif'])
             ->select(
                 'c.id_charger',
                 'c.id_station',
@@ -45,22 +86,19 @@ class ChargingController extends Controller
                 'c.status',
                 'st.nama_st',
                 'st.alamat',
-                'tk.nm_konektor',
+                'tk.nama_konektor as nm_konektor',
                 'tk.jenis_charging'
             )
             ->get();
         foreach ($chargers as $charger) {
-            $charger->tarif = DB::table('tarif')
-                ->where('id_station', $charger->id_station)
-                ->where('status', 'aktif')
-                ->where('berlaku_mulai', '<=', now())
-                ->orderByDesc('berlaku_mulai')
-                ->first();
+            $charger->tarif = $this->tarifBerlaku($charger->id_charger);
             $charger->sedang_digunakan = DB::table('sesi_charger')
                 ->where('id_charger', $charger->id_charger)
                 ->where('status', 'berlangsung')
                 ->exists();
         }
+        // Charger tanpa tarif tidak ditampilkan (tidak bisa dihitung biayanya)
+        $chargers = $chargers->filter(fn ($c) => $c->tarif)->values();
 
         // 1. Sesi yang sedang berlangsung
         $sesiAktif = DB::table('sesi_charger')
@@ -100,8 +138,10 @@ class ChargingController extends Controller
             )
             ->orderByDesc('s.id_sesi')
             ->first();
+
         return view('pengemudi.charging.index', compact(
             'kendaraans',
+            'tipeKonektors',
             'chargers',
             'sesiAktif',
             'sesiMenungguMulai',
@@ -112,20 +152,19 @@ class ChargingController extends Controller
     // ==========================================
     // MEMULAI CHARGING
     // ==========================================
-      
     public function start(Request $request)
     {
         $request->validate([
             'id_kendaraan' => 'required|integer',
-            'id_charger' => 'required|integer',
-            'energi_pakai' => 'required|numeric|min:0.01',
+            'id_charger'   => 'required|integer',
+            'energi_pakai' => 'required|numeric|min:0.01|max:9999',
         ]);
         $userId = Auth::id();
 
         // Cek kendaraan milik pengemudi
-        $kendaraan = DB::table('kendaraans')
+        $kendaraan = DB::table('kendaraan')
             ->where('id_kendaraan', $request->id_kendaraan)
-            ->where('id_user', $userId)
+            ->where('id_pengemudi', $this->idPengemudi())
             ->first();
         if (!$kendaraan) {
             return back()->withErrors([
@@ -137,24 +176,13 @@ class ChargingController extends Controller
         $charger = DB::table('charger as c')
             ->join('charging_station as st', 'c.id_station', '=', 'st.id_station')
             ->where('c.id_charger', $request->id_charger)
-            ->where('c.status', 'aktif')
-            ->where('st.status', 'aktif')
+            ->where('c.status', 'tersedia')
+            ->whereRaw('LOWER(st.status) = ?', ['aktif'])
             ->select('c.*', 'st.nama_st')
             ->first();
         if (!$charger) {
             return back()->withErrors([
                 'id_charger' => 'Charger tidak tersedia.'
-            ])->withInput();
-        }
-
-        // Cek kompatibilitas konektor
-        $kompatibel = DB::table('kendaraan_tipe_konektor')
-            ->where('id_kendaraan', $kendaraan->id_kendaraan)
-            ->where('id_konektor', $charger->id_konektor)
-            ->exists();
-        if (!$kompatibel) {
-            return back()->withErrors([
-                'id_charger' => 'Charger tidak kompatibel dengan kendaraan.'
             ])->withInput();
         }
 
@@ -193,13 +221,8 @@ class ChargingController extends Controller
             ])->withInput();
         }
 
-        // Ambil tarif aktif
-        $tarif = DB::table('tarif')
-            ->where('id_station', $charger->id_station)
-            ->where('status', 'aktif')
-            ->where('berlaku_mulai', '<=', now())
-            ->orderByDesc('berlaku_mulai')
-            ->first();
+        // Ambil tarif yang berlaku untuk charger ini
+        $tarif = $this->tarifBerlaku($charger->id_charger);
         if (!$tarif) {
             return back()->withErrors([
                 'id_charger' => 'Tarif charger belum tersedia.'
@@ -232,37 +255,37 @@ class ChargingController extends Controller
                 DB::table('sesi_charger')
                     ->where('id_sesi', $sesiLama->id_sesi)
                     ->update([
-                        'id_charger' => $charger->id_charger,
+                        'id_charger'   => $charger->id_charger,
                         'id_kendaraan' => $kendaraan->id_kendaraan,
-                        'id_tarif' => $tarif->id_tarif,
+                        'id_tarif'     => $tarif->id_tarif,
                         'energi_pakai' => $energi,
-                        'total_bayar' => $estimasi,
+                        'total_bayar'  => $estimasi,
                     ]);
                 DB::table('transaksi')
                     ->where('id_transaksi', $sesiLama->id_transaksi)
                     ->update([
-                        'jumlah' => $estimasi,
+                        'jumlah'    => $estimasi,
                         'mtd_bayar' => 'Belum dipilih',
                     ]);
                 return $sesiLama->id_transaksi;
             }
             $idSesi = DB::table('sesi_charger')->insertGetId([
-                'id_user' => $userId,
-                'id_charger' => $charger->id_charger,
+                'id_user'      => $userId,
+                'id_charger'   => $charger->id_charger,
                 'id_kendaraan' => $kendaraan->id_kendaraan,
-                'id_tarif' => $tarif->id_tarif,
-                'wkt_mulai' => now(),
+                'id_tarif'     => $tarif->id_tarif,
+                'wkt_mulai'    => now(),
                 'energi_pakai' => $energi,
-                'durasi' => 0,
-                'total_bayar' => $estimasi,
-                'status' => 'menunggu',
+                'durasi'       => 0,
+                'total_bayar'  => $estimasi,
+                'status'       => 'menunggu',
             ]);
             return DB::table('transaksi')->insertGetId([
-                'id_sesi' => $idSesi,
-                'mtd_bayar' => 'Belum dipilih',
-                'jumlah' => $estimasi,
+                'id_sesi'    => $idSesi,
+                'mtd_bayar'  => 'Belum dipilih',
+                'jumlah'     => $estimasi,
                 'status_byr' => 'menunggu',
-                'wkt_byr' => now(),
+                'wkt_byr'    => now(),
             ]);
         });
         return redirect()->route('pengemudi.pembayaran.index', [
@@ -305,9 +328,9 @@ class ChargingController extends Controller
             ]);
         }
 
-        // Ambil tarif
-        $tarif = DB::table('tarif')
-            ->where('id_tarif', $sesi->id_tarif)
+        // Ambil tarif yang dipakai sesi ini
+        $tarif = $this->tarifQuery()
+            ->where('id', $sesi->id_tarif)
             ->first();
         if (!$tarif) {
             return back()->withErrors([
@@ -323,10 +346,10 @@ class ChargingController extends Controller
                 'charging' => 'Energi terisi tidak boleh melebihi target.'
             ]);
         }
-        $waktuSelesai = now();
-        $durasi = (int) Carbon::parse($sesi->wkt_mulai)
-            ->diffInMinutes($waktuSelesai);
-
+         $waktuSelesai = now();
+         $detik = Carbon::parse($sesi->wkt_mulai)->diffInSeconds($waktuSelesai, true);
+         $durasi = max(1, (int) ceil($detik / 60));
+         
         // Hitung biaya berdasarkan energi aktual
         $hargaPerKwh = (float) $tarif->harga_per_kwh;
         $totalBayar = round($energi * $hargaPerKwh, 2);
@@ -348,12 +371,18 @@ class ChargingController extends Controller
             DB::table('sesi_charger')
                 ->where('id_sesi', $sesi->id_sesi)
                 ->update([
-                    'wkt_selesai' => $waktuSelesai,
+                    'wkt_selesai'  => $waktuSelesai,
                     'energi_pakai' => $energi,
-                    'durasi' => $durasi,
-                    'total_bayar' => $totalBayar,
-                    'status' => 'selesai',
+                    'durasi'       => $durasi,
+                    'total_bayar'  => $totalBayar,
+                    'status'       => 'selesai',
                 ]);
+
+            // Charger kembali tersedia
+            DB::table('charger')
+                ->where('id_charger', $sesi->id_charger)
+                ->where('status', 'digunakan')
+                ->update(['status' => 'tersedia']);
 
             // Tidak membuat transaksi baru.
             // Pembayaran awal tetap tercatat pada tabel transaksi.
@@ -368,17 +397,21 @@ class ChargingController extends Controller
                     . ' merupakan simulasi pengembalian dana.';
             }
             Notifikasi::create([
-                'id_user' => $userId,
-                'jenis' => 'charging',
-                'judul' => 'Charging Selesai',
-                'isi' => $isiNotifikasi,
+                'id_user'     => $userId,
+                'jenis'       => 'charging',
+                'judul'       => 'Charging Selesai',
+                'isi'         => $isiNotifikasi,
                 'status_baca' => false,
-                'waktu' => $waktuSelesai,
+                'waktu'       => $waktuSelesai,
             ]);
         });
         return redirect()->route('pengemudi.charging.index')
             ->with('success', 'Charging berhasil diakhiri!');
     }
+
+    // ==========================================
+    // MULAI CHARGING SETELAH DIBAYAR
+    // ==========================================
     public function mulaiCharging(Request $request)
     {
         $request->validate([
@@ -412,16 +445,16 @@ class ChargingController extends Controller
             ]);
         }
 
-        // Pastikan charger dan station masih aktif
+        // Pastikan charger masih tersedia dan station masih aktif
         $chargerAktif = DB::table('charger as c')
             ->join('charging_station as st', 'c.id_station', '=', 'st.id_station')
             ->where('c.id_charger', $sesi->id_charger)
-            ->where('c.status', 'aktif')
-            ->where('st.status', 'aktif')
+            ->where('c.status', 'tersedia')
+            ->whereRaw('LOWER(st.status) = ?', ['aktif'])
             ->exists();
         if (!$chargerAktif) {
             return back()->withErrors([
-                'charging' => 'Charger atau station sudah tidak aktif.'
+                'charging' => 'Charger atau station sudah tidak tersedia.'
             ]);
         }
 
@@ -437,14 +470,21 @@ class ChargingController extends Controller
             ]);
         }
 
-        // Mulai sesi charging
-        DB::table('sesi_charger')
-            ->where('id_sesi', $sesi->id_sesi)
-            ->where('status', 'menunggu')
-            ->update([
-                'status' => 'berlangsung',
-                'wkt_mulai' => now(),
-            ]);
+        // Mulai sesi charging dan tandai charger sedang digunakan
+        DB::transaction(function () use ($sesi) {
+            DB::table('sesi_charger')
+                ->where('id_sesi', $sesi->id_sesi)
+                ->where('status', 'menunggu')
+                ->update([
+                    'status'    => 'berlangsung',
+                    'wkt_mulai' => now(),
+                ]);
+
+            DB::table('charger')
+                ->where('id_charger', $sesi->id_charger)
+                ->where('status', 'tersedia')
+                ->update(['status' => 'digunakan']);
+        });
         return redirect()->route('pengemudi.charging.index')
             ->with('success', 'Charging berhasil dimulai!');
     }

@@ -15,6 +15,7 @@ class Keluhan extends Model
     protected $fillable = [
         'id_pengemudi',
         'id_station',
+        'id_charger',
         'id_sesi',
         'isi_keluhan',
         'status',
@@ -38,5 +39,27 @@ class Keluhan extends Model
         );
     }
 
+    /*
+     * Kompatibilitas untuk view pengemudi yang masih memakai nama kolom lama
+     * (waktu_kirim, isi_pengaduan, jenis, subjek). Hapus kalau view sudah diganti.
+     */
+    public function getWaktuKirimAttribute()
+    {
+        return $this->created_at;
+    }
 
+    public function getIsiPengaduanAttribute(): ?string
+    {
+        return $this->isi_keluhan;
+    }
+
+    public function getJenisAttribute(): string
+    {
+        return 'keluhan';
+    }
+
+    public function getSubjekAttribute(): string
+    {
+        return 'Keluhan Stasiun';
+    }
 }

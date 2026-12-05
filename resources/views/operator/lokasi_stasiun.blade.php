@@ -480,7 +480,7 @@
                                         <tbody>
                                             @foreach($station->chargers as $charger)
                                                 @php
-                                                    $konektorName = $charger->konektor ? $charger->konektor->nm_konektor : '-';
+                                                    $konektorName = $charger->konektor ? $charger->konektor->nama_konektor : '-';
                                                     $jenisCharging = $charger->konektor ? $charger->konektor->jenis_charging : '-';
                                                     // Ambil tarif terbaru
                                                     $tarifStr = 'Belum diatur';

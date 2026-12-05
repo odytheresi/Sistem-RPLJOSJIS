@@ -1,39 +1,36 @@
 <?php
 
 namespace App\Models;
+
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Kendaraan extends Model
 {
-    protected $table = 'kendaraans';
+    protected $table = 'kendaraan';
     protected $primaryKey = 'id_kendaraan';
-
-    public $incrementing = true;
-    protected $keyType = 'int';
     public $timestamps = false;
 
     protected $fillable = [
-        'id_user',
+        'id_pengemudi',
         'no_plat',
         'merk',
         'model',
+        'tahun',
         'kapasitas_baterai',
     ];
 
-    public function pengemudi()
+    public function pengemudi(): BelongsTo
     {
-        return $this->belongsTo(
-            Pengemudi::class,
-            'id_user',
-            'id_user'
-        );
+        return $this->belongsTo(Pengemudi::class, 'id_pengemudi', 'id_pengemudi');
     }
 
-    public function tipeKonektors()
+    public function tipeKonektors(): BelongsToMany
     {
         return $this->belongsToMany(
-            TipeKonektor::class,
-            'kendaraan_tipe_konektor',
+            TipeKonektor::class,   // cek nama model di app/Models
+            'kendaraan_konektor',  // cek nama tabel penghubung di database
             'id_kendaraan',
             'id_konektor'
         );

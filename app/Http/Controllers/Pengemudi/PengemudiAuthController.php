@@ -86,7 +86,7 @@ class PengemudiAuthController extends Controller
         });
 
         return redirect()
-            ->route('pengemudi.login')
+            ->route('login')
             ->with('success', 'Registrasi berhasil. Silakan login.');
     }
 
@@ -165,7 +165,7 @@ class PengemudiAuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('pengemudi.login');
+        return redirect()->route('login');
     }
 
     // ======================= BANTUAN =======================
