@@ -45,6 +45,7 @@ class ChargingController extends Controller
                   ->orWhere('berlaku_mulai', '<=', now()->toDateString());
             })
             ->orderByDesc('berlaku_mulai')
+            ->orderByDesc('id')          // tambahkan baris ini
             ->first();
     }
 

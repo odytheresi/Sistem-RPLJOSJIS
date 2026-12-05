@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Charger;
+use Illuminate\Support\Facades\DB;
 use App\Models\Operator;
 use App\Models\Tarif;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -94,11 +95,21 @@ class TarifController extends Controller
 
         $charger = $this->ownedChargers($op)->where('id_charger', $data['id_charger'])->firstOrFail();
 
-        $tarif->update([
+        $payload = [
             'id_charger'    => $charger->id_charger,
             'harga_per_kWh' => $data['harga_per_kWh'],
             'berlaku_mulai' => $data['berlaku_mulai'],
-        ]);
+        ];
+
+        // Kalau tarif ini sudah dipakai sesi, jangan diubah. Buat tarif baru.
+        if (DB::table('sesi_charger')->where('id_tarif', $tarif->id)->exists()) {
+            Tarif::create($payload);
+
+            return redirect()->route('operator.tarif.index')
+                ->with('success', 'Tarif baru dibuat. Sesi yang sudah ada tetap memakai tarif lama.');
+        }
+
+        $tarif->update($payload);
 
         return redirect()->route('operator.tarif.index')->with('success', 'Tarif berhasil diperbarui.');
     }
@@ -107,15 +118,12 @@ class TarifController extends Controller
     {
         $this->checkOwner($tarif, $this->currentOperator());
 
+        if (DB::table('sesi_charger')->where('id_tarif', $tarif->id)->exists()) {
+            return back()->withErrors(['tarif' => 'Tarif ini sudah dipakai sesi charging dan tidak bisa dihapus.']);
+        }
+
         $tarif->delete();
 
         return redirect()->route('operator.tarif.index')->with('success', 'Tarif berhasil dihapus.');
-    }
-
-    private function checkOwner(Tarif $tarif, Operator $op): void
-    {
-        $owner = optional(optional($tarif->charger)->station)->id_operator;
-
-        abort_unless($owner === $op->id_operator, 403);
     }
 }
