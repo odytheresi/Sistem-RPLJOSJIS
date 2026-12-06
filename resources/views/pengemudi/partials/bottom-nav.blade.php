@@ -9,11 +9,12 @@
         display: flex;
         justify-content: space-around;
         align-items: center;
-        padding: 10px 4px;
+        padding: 10px 3px;
         box-shadow: 0 -3px 15px rgba(0,0,0,0.10);
         z-index: 9998;
         border-top: 1px solid #e2e8f0;
     }
+
     .bottom-nav a {
         flex: 1;
         min-width: 0;
@@ -28,25 +29,31 @@
         white-space: nowrap;
         padding: 3px 0;
     }
+
     .bottom-nav .nav-icon {
-        font-size: 21px;
+        font-size: 20px;
     }
+
     .bottom-nav a.active {
         color: #008f72;
         font-weight: bold;
     }
+
     .bottom-nav a.active .nav-icon {
         background: #ccfbf1;
-        padding: 5px 12px;
+        padding: 5px 10px;
         border-radius: 12px;
     }
+
     body {
         padding-bottom: 90px !important;
     }
-    @media (max-width: 380px) {
+
+    @media (max-width: 420px) {
         .bottom-nav a {
             font-size: 9px;
         }
+
         .bottom-nav .nav-icon {
             font-size: 19px;
         }
@@ -54,34 +61,47 @@
 </style>
 
 <div class="bottom-nav">
+
+    <!-- BERANDA -->
     <a href="{{ route('pengemudi.dashboard') }}"
        class="{{ request()->routeIs('pengemudi.dashboard') ? 'active' : '' }}">
         <span class="nav-icon">🏠</span>
         <span>Beranda</span>
     </a>
+
+    <!-- CHARGING -->
     <a href="{{ route('pengemudi.charging.index') }}"
        class="{{ request()->routeIs('pengemudi.charging.*', 'pengemudi.pembayaran.*') ? 'active' : '' }}">
         <span class="nav-icon">⚡</span>
         <span>Charging</span>
     </a>
+
+    <!-- RIWAYAT -->
     <a href="{{ route('pengemudi.riwayat.index') }}"
        class="{{ request()->routeIs('pengemudi.riwayat.*') ? 'active' : '' }}">
         <span class="nav-icon">📋</span>
         <span>Riwayat</span>
     </a>
-    <a href="{{ route('pengemudi.profile') }}"
-       class="{{ request()->routeIs('pengemudi.profile*') ? 'active' : '' }}">
-        <span class="nav-icon">👤</span>
-        <span>Profil</span>
+
+    <!-- KELUHAN -->
+    <a href="{{ route('pengemudi.keluhan.index') }}"
+       class="{{ request()->routeIs('pengemudi.keluhan.*') ? 'active' : '' }}">
+        <span class="nav-icon">📩</span>
+        <span>Keluhan</span>
     </a>
+
+    <!-- STATION -->
     <a href="{{ route('pengemudi.station.index') }}"
        class="{{ request()->routeIs('pengemudi.station.*') ? 'active' : '' }}">
         <span class="nav-icon">📍</span>
         <span>Station</span>
     </a>
+
+    <!-- KENDARAAN -->
     <a href="{{ route('pengemudi.kendaraan.index') }}"
-        class="{{ request()->routeIs('pengemudi.kendaraan.*') ? 'active' : '' }}">
+       class="{{ request()->routeIs('pengemudi.kendaraan.*') ? 'active' : '' }}">
         <span class="nav-icon">🚗</span>
         <span>Kendaraan</span>
     </a>
+
 </div>

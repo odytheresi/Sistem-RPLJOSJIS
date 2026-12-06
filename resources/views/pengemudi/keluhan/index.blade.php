@@ -229,12 +229,13 @@
                 @enderror
             </div>
 
+            
             {{-- Peta --}}
             <div class="form-group">
                 <label>Lokasi Stasiun pada Peta</label>
                 <div id="map" style="height: 400px; width: 100%; border-radius: 12px;"></div>
-                <div id="mapInfo" style="margin-top:10px; font-size:14px;"></div>
-                    Pilih stasiun terlebih dahulu untuk melihat lokasinya pada peta.
+                <div id="mapInfo" style="margin-top:10px; font-size:14px; color:#666;">
+                    Pilih stasiun untuk melihat lokasinya pada peta.
                 </div>
             </div>
 
@@ -268,28 +269,40 @@
     </div>
 </div>
 
-{{-- Leaflet JS --}}
+
+{{-- Leaflet JS harus dimuat sebelum kode inisialisasi peta --}}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
 <script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    // Mengambil data dari Controller
     const stations = @json($stations);
     const chargers = @json($chargers);
-    console.log('Data stations:', stations);
-    console.log('Data chargers:', chargers);
-    console.log('Dropdown stasiun:', dropdownStasiun);
-    console.log('Dropdown charger:', document.getElementById('id_charger'));
+
+    // Mengambil elemen HTML
+    const dropdownStasiun = document.getElementById('id_station');
+    const dropdownCharger = document.getElementById('id_charger');
+    const mapInfo = document.getElementById('mapInfo');
+
+    // Mempertahankan pilihan lama jika validasi gagal
+    const oldChargerId = @json(old('id_charger'));
+
+    // Memastikan Leaflet dan elemen peta tersedia
+    if (typeof L === 'undefined') {
+        mapInfo.textContent = 'Peta gagal dimuat. Periksa koneksi internet.';
+        return;
+    }
+
+    // Membuat peta
     const map = L.map('map').setView([-7.5661230, 110.8234560], 13);
+
+    // Mengambil tampilan peta OpenStreetMap
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap'
     }).addTo(map);
 
-    // PIN BIRU: Lokasi Pengemudi
-    const iconPengemudi = L.divIcon({
-        className: '',
-        html: '<div style="width:18px;height:18px;background:#2563eb;border:3px solid white;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,0.4);"></div>',
-        iconSize: [18, 18],
-        iconAnchor: [9, 9]
-    });
-
-    // PIN MERAH: Lokasi Stasiun
+    // Ikon marker stasiun
     const iconStasiun = L.divIcon({
         className: '',
         html: '<div style="width:18px;height:18px;background:#dc2626;border:3px solid white;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,0.4);"></div>',
@@ -297,33 +310,31 @@
         iconAnchor: [9, 9]
     });
 
-    let markerPengemudi = null;
+    // Ikon marker pengemudi
+    const iconPengemudi = L.divIcon({
+        className: '',
+        html: '<div style="width:18px;height:18px;background:#2563eb;border:3px solid white;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,0.4);"></div>',
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+    });
     let markerStasiun = [];
-    let lokasiPengemudi = null;
-    const mapInfo = document.getElementById('mapInfo');
-    const dropdownStasiun = document.getElementById('id_station');
+    let markerPengemudi = null;
 
-    // Menghitung jarak antara dua lokasi (km)
-    function hitungJarak(lat1, lon1, lat2, lon2) {
-        const R = 6371;
-        const dLat = (lat2 - lat1) * Math.PI / 180;
-        const dLon = (lon2 - lon1) * Math.PI / 180;
-        const a =
-            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(lat1 * Math.PI / 180) *
-            Math.cos(lat2 * Math.PI / 180) *
-            Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    }
-
-    // Menampilkan seluruh stasiun di peta
+    // Menampilkan seluruh marker stasiun
     function tampilkanStasiun() {
-        markerStasiun.forEach(marker => map.removeLayer(marker));
+        markerStasiun.forEach(marker => {
+            map.removeLayer(marker);
+        });
+
         markerStasiun = [];
         stations.forEach(stasiun => {
             const lat = parseFloat(stasiun.latitude);
             const lng = parseFloat(stasiun.longitude);
-            if (isNaN(lat) || isNaN(lng)) return;
+
+            // Lewati data yang tidak memiliki koordinat valid
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+                return;
+            }
             const marker = L.marker([lat, lng], {
                 icon: iconStasiun
             }).addTo(map);
@@ -333,111 +344,91 @@
             );
             markerStasiun.push(marker);
         });
+
+        // Fokus peta ke seluruh stasiun
+        if (markerStasiun.length > 0) {
+            const bounds = L.featureGroup(markerStasiun).getBounds();
+            map.fitBounds(bounds, {
+                padding: [30, 30],
+                maxZoom: 15
+            });
+            mapInfo.textContent =
+                'Pin merah menunjukkan lokasi stasiun charging.';
+        } else {
+            mapInfo.textContent =
+                'Belum ada data koordinat stasiun yang dapat ditampilkan.';
+        }
     }
 
-    // Memilih stasiun pada dropdown
+    // Memilih stasiun dari dropdown
     function pilihStasiun(id) {
-        const stasiun = stations.find(s => String(s.id_station) === String(id));
-        if (!stasiun) return;
+        const stasiun = stations.find(item =>
+            String(item.id_station) === String(id)
+        );
+        if (!stasiun) {
+            return;
+        }
         const lat = parseFloat(stasiun.latitude);
         const lng = parseFloat(stasiun.longitude);
-        map.setView([lat, lng], 16);
-        const marker = markerStasiun.find(m => {
-            const posisi = m.getLatLng();
-            return posisi.lat === lat && posisi.lng === lng;
-        });
-        if (marker) marker.openPopup();
-    }
-
-    // Mengurutkan stasiun berdasarkan jarak dari pengemudi
-    function urutkanStasiunTerdekat(lat, lng) {
-        const stasiunUrut = stations.map(stasiun => {
-            return {
-                ...stasiun,
-                jarak: hitungJarak(
-                    lat,
-                    lng,
-                    parseFloat(stasiun.latitude),
-                    parseFloat(stasiun.longitude)
-                )
-            };
-        }).sort((a, b) => a.jarak - b.jarak);
-        if (!dropdownStasiun) return;
-        const pilihanSebelumnya = dropdownStasiun.value;
-        dropdownStasiun.innerHTML =
-            '<option value="">-- Pilih Stasiun --</option>';
-        stasiunUrut.forEach(stasiun => {
-            const option = document.createElement('option');
-            option.value = stasiun.id_station;
-            option.textContent = stasiun.nama_st +
-                ' (' + stasiun.jarak.toFixed(2) + ' km)';
-            dropdownStasiun.appendChild(option);
-        });
-
-        // Mempertahankan pilihan stasiun sebelumnya
-        if (
-            pilihanSebelumnya &&
-            stations.some(s => String(s.id_station) === String(pilihanSebelumnya))
-        ) {
-            dropdownStasiun.value = pilihanSebelumnya;
-        } else if (stasiunUrut.length > 0) {
-            dropdownStasiun.value = stasiunUrut[0].id_station;
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+            mapInfo.textContent =
+                'Koordinat lokasi stasiun belum tersedia.';
+            return;
         }
-
-        // Memperbarui dropdown charger
-        filterCharger();
+        map.setView([lat, lng], 16);
+        const marker = markerStasiun.find(item => {
+            const posisi = item.getLatLng();
+            return (
+                Math.abs(posisi.lat - lat) < 0.000001 &&
+                Math.abs(posisi.lng - lng) < 0.000001
+            );
+        });
+        if (marker) {
+            marker.openPopup();
+        }
+        mapInfo.textContent =
+            'Lokasi stasiun: ' + stasiun.nama_st;
     }
 
-    // Mengisi dropdown charger berdasarkan stasiun
+    // Mengisi dropdown charger sesuai stasiun
     function filterCharger() {
-        const dropdownCharger = document.getElementById('id_charger');
-        if (!dropdownCharger || !dropdownStasiun) return;
+        if (!dropdownStasiun || !dropdownCharger) {
+            return;
+        }
         const idStasiun = dropdownStasiun.value;
-
-        // Mengosongkan pilihan charger sebelumnya
         dropdownCharger.innerHTML =
             '<option value="">-- Pilih Jenis Charger --</option>';
 
-        // Jika stasiun belum dipilih
         if (!idStasiun) {
             dropdownCharger.disabled = true;
             return;
         }
-
-        // Mengambil charger sesuai stasiun
         const chargerSesuai = chargers.filter(charger =>
             String(charger.id_station) === String(idStasiun)
         );
 
-        console.log('Stasiun dipilih:', idStasiun);
-        console.log('Charger yang sesuai:', chargerSesuai);
-
-        // Jika charger tidak tersedia
         if (chargerSesuai.length === 0) {
             dropdownCharger.innerHTML =
                 '<option value="">-- Charger Tidak Tersedia --</option>';
             dropdownCharger.disabled = true;
             return;
         }
-
-        // Menampilkan charger yang tersedia
         chargerSesuai.forEach(charger => {
             const option = document.createElement('option');
             option.value = charger.id_charger;
             option.textContent =
-                charger.kd_charger +
-                ' - ' +
-                charger.nm_konektor +
-                ' (' +
-                charger.jenis_charging +
-                ', ' +
-                charger.daya_maks +
-                ' kW)';
+                charger.kd_charger + ' - ' +
+                charger.nm_konektor + ' (' +
+                charger.jenis_charging + ', ' +
+                charger.daya_maks + ' kW)';
             dropdownCharger.appendChild(option);
         });
-
-        // Mengaktifkan dropdown charger
         dropdownCharger.disabled = false;
+
+        // Mempertahankan pilihan charger sebelumnya
+        if (oldChargerId) {
+            dropdownCharger.value = oldChargerId;
+        }
     }
 
     // Event ketika stasiun dipilih
@@ -446,106 +437,40 @@
         filterCharger();
     });
 
-    // Deteksi lokasi GPS pengemudi
-    function deteksiLokasiPengemudi() {
-        if (!navigator.geolocation) {
-            if (mapInfo) {
-                mapInfo.innerHTML = 'Browser tidak mendukung GPS.';
-            }
-            return;
-        }
-        if (mapInfo) {
-            mapInfo.innerHTML = 'Sedang mendeteksi lokasi Anda...';
-        }
+    // Tampilkan stasiun dan charger saat halaman pertama dibuka
+    tampilkanStasiun();
+    filterCharger();
+
+    // Memperbaiki ukuran peta setelah halaman selesai ditampilkan
+    setTimeout(function () {
+        map.invalidateSize();
+    }, 300);
+
+    // Deteksi lokasi pengemudi (opsional)
+    if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
-            function(posisi) {
+            function (posisi) {
                 const lat = posisi.coords.latitude;
                 const lng = posisi.coords.longitude;
-                lokasiPengemudi = [lat, lng];
-
-                // Hapus pin pengemudi lama jika ada
-                if (markerPengemudi) {
-                    map.removeLayer(markerPengemudi);
-                }
-
-                // Tambahkan pin biru
-                markerPengemudi = L.marker(lokasiPengemudi, {
+                markerPengemudi = L.marker([lat, lng], {
                     icon: iconPengemudi
                 }).addTo(map);
-                markerPengemudi.bindPopup(
-                    '<b>Lokasi Anda</b>'
-                );
-
-                // Urutkan stasiun berdasarkan jarak
-                urutkanStasiunTerdekat(lat, lng);
-
-                // Tampilkan pin stasiun
-                tampilkanStasiun();
-
-                // Fokuskan peta pada lokasi pengemudi dan stasiun
-                const semuaTitik = [markerPengemudi];
-                markerStasiun.forEach(marker => {
-                    semuaTitik.push(marker);
-                });
-                const bounds = L.featureGroup(semuaTitik).getBounds();
-                map.fitBounds(bounds, {
-                    padding: [40, 40],
-                    maxZoom: 15
-                });
-                if (mapInfo) {
-                    mapInfo.innerHTML =
-                        'Lokasi Anda berhasil ditemukan. Pin biru menunjukkan lokasi Anda dan pin merah menunjukkan stasiun charging.';
-                }
+                markerPengemudi.bindPopup('<b>Lokasi Anda</b>');
             },
-            function(error) {
-                tampilkanStasiun();
-                if (mapInfo) {
-                    switch(error.code) {
-                        case 1:
-                            mapInfo.innerHTML =
-                                'Izin lokasi ditolak. Aktifkan izin lokasi pada browser Anda.';
-                            break;
-                        case 2:
-                            mapInfo.innerHTML =
-                                'Lokasi tidak tersedia. Periksa GPS atau koneksi internet.';
-                            break;
-                        case 3:
-                            mapInfo.innerHTML =
-                                'Deteksi lokasi mengalami timeout. Coba muat ulang halaman.';
-                            break;
-                        default:
-                            mapInfo.innerHTML =
-                                'Lokasi pengemudi gagal dideteksi.';
-                    }
-                }
-
-                // Peta tetap menampilkan stasiun
-                if (markerStasiun.length > 0) {
-                    const bounds = L.featureGroup(markerStasiun).getBounds();
-                    map.fitBounds(bounds, {padding: [40, 40]});
-                }
+            function () {
+                console.log('Lokasi pengemudi tidak dapat dideteksi.');
+                // Peta dan marker stasiun tetap berfungsi.
             },
             {
                 enableHighAccuracy: true,
-                timeout: 20000,
-                maximumAge: 0
+                timeout: 15000,
+                maximumAge: 60000
             }
         );
     }
-
-    // Tampilkan stasiun terlebih dahulu
-    tampilkanStasiun();
-
-    // Jalankan deteksi lokasi
-    deteksiLokasiPengemudi();
-
-    // Ketika dropdown stasiun berubah
-    if (dropdownStasiun) {
-        dropdownStasiun.addEventListener('change', function() {
-            pilihStasiun(this.value);
-        });
-    }
+});
 </script>
+
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 </body>

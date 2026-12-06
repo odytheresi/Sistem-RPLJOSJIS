@@ -15,26 +15,26 @@ class RiwayatController extends Controller
 
         // Mengambil riwayat charging
         $riwayat = DB::table('sesi_charger as s')
-            ->join('kendaraans as k', 's.id_kendaraan', '=', 'k.id_kendaraan')
-            ->join('charger as c', 's.id_charger', '=', 'c.id_charger')
-            ->join('charging_station as st', 'c.id_station', '=', 'st.id_station')
+            ->leftJoin('kendaraans as k', 's.id_kendaraan', '=', 'k.id_kendaraan')
+            ->leftJoin('charger as c', 's.id_charger', '=', 'c.id_charger')
+            ->leftJoin('charging_station as st', 'c.id_station', '=', 'st.id_station')
             ->leftJoin('transaksi as t', 's.id_sesi', '=', 't.id_sesi')
             ->where('s.user_id', $userId)
             ->select(
                 's.*',
-                'k.no_plat',
                 'k.merk',
                 'k.model',
+                'k.no_plat',
                 'c.kd_charger',
                 'st.nama_st',
                 't.id_transaksi',
-                't.status_byr',
-                't.mtd_bayar'
+                't.mtd_bayar',
+                't.status_byr'
             )
             ->orderByDesc('s.wkt_mulai')
             ->get();
 
-        // Mengambil riwayat keluhan
+        // Mengambil riwayat keluhan Pengemudi
         $keluhan = Keluhan::where('user_id', $userId)
             ->orderByDesc('waktu_kirim')
             ->get();

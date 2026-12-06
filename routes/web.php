@@ -48,8 +48,38 @@ Route::post('/pengemudi/login', [PengemudiAuthController::class, 'login'])
 
 // Dashboard Pengemudi
 //Route ini mengambil informasi sesi, kendaraan, charger, stasiun, dan status pembayaran jika transaksi tersedia.
+// Dashboard Pengemudi
 Route::get('/pengemudi/dashboard', function () {
     $userId = \Illuminate\Support\Facades\Auth::guard('pengemudi')->id();
+    // Jumlah kendaraan milik Pengemudi
+    $jumlahKendaraan = \Illuminate\Support\Facades\DB::table('kendaraans')
+        ->where('user_id', $userId)
+        ->count();
+
+    // Total sesi charging Pengemudi
+    $totalCharging = \Illuminate\Support\Facades\DB::table('sesi_charger')
+        ->where('user_id', $userId)
+        ->count();
+
+    // Jumlah stasiun charging
+    $jumlahStation = \Illuminate\Support\Facades\DB::table('charging_station')
+        ->count();
+
+    // Jumlah charger yang terdaftar
+    $jumlahCharger = \Illuminate\Support\Facades\DB::table('charger')
+        ->count();
+
+    // Total keluhan yang dikirim Pengemudi
+    $totalKeluhan = \Illuminate\Support\Facades\DB::table('keluhan')
+        ->where('user_id', $userId)
+        ->count();
+
+    // Jumlah notifikasi yang belum dibaca
+    $jumlahNotifikasi = \App\Models\Notifikasi::where('user_id', $userId)
+        ->where('status_baca', false)
+        ->count();
+
+    // Aktivitas charging terakhir
     $aktivitasTerakhir = \Illuminate\Support\Facades\DB::table('sesi_charger as s')
         ->leftJoin('kendaraans as k', 's.id_kendaraan', '=', 'k.id_kendaraan')
         ->leftJoin('charger as c', 's.id_charger', '=', 'c.id_charger')
@@ -67,17 +97,17 @@ Route::get('/pengemudi/dashboard', function () {
         )
         ->orderByDesc('s.wkt_mulai')
         ->first();
-    $jumlahNotifikasi = \App\Models\Notifikasi::where('user_id', $userId)
-        ->where('status_baca', false)
-        ->count();
-
     return view('pengemudi.dashboard', compact(
-        'aktivitasTerakhir',
-        'jumlahNotifikasi'
+        'jumlahKendaraan',
+        'totalCharging',
+        'jumlahStation',
+        'jumlahCharger',
+        'totalKeluhan',
+        'jumlahNotifikasi',
+        'aktivitasTerakhir'
     ));
-    })
-    ->middleware('pengemudi.auth')
-    ->name('pengemudi.dashboard');
+})->middleware('pengemudi.auth')
+  ->name('pengemudi.dashboard');
 
 // Profile Pengemudi
 Route::get('/pengemudi/profile', [PengemudiAuthController::class, 'profile'])

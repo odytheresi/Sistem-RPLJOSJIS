@@ -395,103 +395,106 @@
             📋 Riwayat Keluhan
         </button>
     </div>
+    
+    {{-- TAB RIWAYAT CHARGING --}}
     <div id="tab-charging" class="tab-content active">
-
-    @forelse ($riwayat as $item)
-        <div class="riwayat-card">
-            <div class="riwayat-card-header">
-                <div>
-                    <h3 class="sesi-title">
-                        Sesi Charging #{{ $item->id_sesi }}
-                    </h3>
-                    <div class="sesi-tanggal">
-                        📅 {{ \Carbon\Carbon::parse($item->wkt_mulai)->format('d M Y, H:i') }}
+        @forelse ($riwayat as $item)
+            <div class="riwayat-card">
+                <div class="riwayat-card-header">
+                    <div>
+                        <h3 class="sesi-title">
+                            Sesi Charging #{{ $item->id_sesi }}
+                        </h3>
+                        <div class="sesi-tanggal">
+                            📅 {{ \Carbon\Carbon::parse($item->wkt_mulai)->format('d M Y, H:i') }}
+                        </div>
+                    </div>
+                    <span class="status {{ $item->status }}">
+                        {{ ucfirst($item->status) }}
+                    </span>
+                </div>
+                <div class="riwayat-info">
+                    <div class="info-item">
+                        <div class="info-icon">🚗</div>
+                        <div class="info-text">
+                            <small>Kendaraan</small>
+                            <strong>
+                                {{ $item->merk }} {{ $item->model }}
+                                ({{ $item->no_plat }})
+                            </strong>
+                        </div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-icon">📍</div>
+                        <div class="info-text">
+                            <small>Stasiun Charging</small>
+                            <strong>{{ $item->nama_st }}</strong>
+                        </div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-icon">⚡</div>
+                        <div class="info-text">
+                            <small>Charger</small>
+                            <strong>{{ $item->kd_charger }}</strong>
+                        </div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-icon">🔋</div>
+                        <div class="info-text">
+                            <small>Energi Digunakan</small>
+                            <strong>
+                                {{ number_format($item->energi_pakai, 2, ',', '.') }} kWh
+                            </strong>
+                        </div>
                     </div>
                 </div>
-                <span class="status {{ $item->status }}">
-                    {{ ucfirst($item->status) }}
-                </span>
-            </div>
-            <div class="riwayat-info">
-                <div class="info-item">
-                    <div class="info-icon">🚗</div>
-                    <div class="info-text">
-                        <small>Kendaraan</small>
+                <div class="riwayat-summary">
+                    <div class="summary-item">
+                        <small>⏱ Durasi Charging</small>
+                        <strong>{{ $item->durasi ?? 0 }} menit</strong>
+                    </div>
+                    <div class="summary-item">
+                        <small>💳 Status Pembayaran</small>
                         <strong>
-                            {{ $item->merk }} {{ $item->model }}
-                            ({{ $item->no_plat }})
+                            <span class="status {{ $item->status_byr ?? 'menunggu' }}">
+                                {{ ucfirst($item->status_byr ?? 'Belum ada transaksi') }}
+                            </span>
                         </strong>
                     </div>
                 </div>
-                <div class="info-item">
-                    <div class="info-icon">📍</div>
-                    <div class="info-text">
-                        <small>Stasiun Charging</small>
-                        <strong>{{ $item->nama_st }}</strong>
-                    </div>
-                </div>
-                <div class="info-item">
-                    <div class="info-icon">⚡</div>
-                    <div class="info-text">
-                        <small>Charger</small>
-                        <strong>{{ $item->kd_charger }}</strong>
-                    </div>
-                </div>
-                <div class="info-item">
-                    <div class="info-icon">🔋</div>
-                    <div class="info-text">
-                        <small>Energi Digunakan</small>
-                        <strong>
-                            {{ number_format($item->energi_pakai, 2, ',', '.') }} kWh
-                        </strong>
-                    </div>
-                </div>
-            </div>
-            <div class="riwayat-summary">
-                <div class="summary-item">
-                    <small>⏱ Durasi Charging</small>
-                    <strong>{{ $item->durasi ?? 0 }} menit</strong>
-                </div>
-                <div class="summary-item">
-                    <small>💳 Status Pembayaran</small>
+                <div class="biaya-box">
+                    <small>Total Biaya Charging</small>
                     <strong>
-                        <span class="status {{ $item->status_byr ?? 'menunggu' }}">
-                            {{ ucfirst($item->status_byr ?? 'Belum ada transaksi') }}
-                        </span>
+                        Rp {{ number_format($item->total_bayar ?? 0, 0, ',', '.') }}
                     </strong>
                 </div>
+                {{-- Tombol pembayaran --}}
+                @if ($item->status_byr == 'menunggu' && $item->id_transaksi)
+                    <div class="riwayat-actions">
+                        <a href="{{ route('pengemudi.pembayaran.index') }}"
+                        class="btn-bayar">
+                            Bayar Sekarang →
+                        </a>
+                    </div>
+                {{-- Tombol bukti pembayaran --}}
+                @elseif ($item->status_byr == 'berhasil' && $item->id_transaksi)
+                    <div class="riwayat-actions">
+                        <a href="{{ route('pengemudi.pembayaran.bukti', ['id' => $item->id_transaksi]) }}"
+                        class="btn-bukti">
+                            Lihat Bukti Pembayaran →
+                        </a>
+                    </div>
+                @endif
             </div>
-            <div class="biaya-box">
-                <small>Total Biaya Charging</small>
-                <strong>
-                    Rp {{ number_format($item->total_bayar ?? 0, 0, ',', '.') }}
-                </strong>
+        @empty
+            <div class="kosong">
+                <div class="kosong-icon">⚡</div>
+                <h3>Belum Ada Riwayat Charging</h3>
+                <p>Riwayat sesi charging kamu akan muncul di sini.</p>
             </div>
-            {{-- Tombol pembayaran --}}
-            @if ($item->status_byr == 'menunggu' && $item->id_transaksi)
-                <div class="riwayat-actions">
-                    <a href="{{ route('pengemudi.pembayaran.index') }}"
-                       class="btn-bayar">
-                        Bayar Sekarang →
-                    </a>
-                </div>
-            {{-- Tombol bukti pembayaran --}}
-            @elseif ($item->status_byr == 'berhasil' && $item->id_transaksi)
-                <div class="riwayat-actions">
-                    <a href="{{ route('pengemudi.pembayaran.bukti', ['id' => $item->id_transaksi]) }}"
-                       class="btn-bukti">
-                        Lihat Bukti Pembayaran →
-                    </a>
-                </div>
-            @endif
-        </div>
-    @empty
-        <div class="kosong">
-            <div class="kosong-icon">⚡</div>
-            <h3>Belum Ada Riwayat Charging</h3>
-            <p>Riwayat sesi charging kamu akan muncul di sini.</p>
-        </div>
-
+        @endforelse
+    </div>
+    {{-- TAB RIWAYAT KELUHAN --}}
     <div id="tab-keluhan" class="tab-content">
         @forelse ($keluhan as $item)
             <div class="keluhan-card">
@@ -502,7 +505,7 @@
                         </h3>
                         <div class="keluhan-tanggal">
                             📅
-                            {{ $item->waktu_kirim?->format('d M Y, H:i') }}
+                            {{ \Carbon\Carbon::parse($item->waktu_kirim)->format('d M Y, H:i') }}
                         </div>
                     </div>
                     <span class="status {{ $item->status }}">
@@ -527,9 +530,6 @@
             </div>
         @endforelse
     </div>
-
-    @endforelse
-</div>
 <script>
     function bukaTab(tab, tombol) {
         document.querySelectorAll('.tab-content').forEach(function(item) {
