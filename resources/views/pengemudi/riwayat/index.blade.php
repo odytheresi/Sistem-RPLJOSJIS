@@ -194,40 +194,44 @@
             {{-- TAB KELUHAN --}}
             <div id="tab-keluhan" class="tab-content">
                 @forelse ($keluhan as $item)
-                    <div class="keluhan-card">
-                        <div class="keluhan-header">
-                            <div>
-                                <h3 class="sesi-title">Keluhan #{{ $item->id_keluhan }}</h3>
-                                <div class="keluhan-tanggal">
-                                    📅
-                                    {{ $item->waktu_kirim?->format('d M Y, H:i') }}
-                                </div>
-                            </div>
-                            <span class="status {{ $item->status }}">
-                                {{ ucfirst($item->status) }}
-                            </span>
-                        </div>
-                        <div class="keluhan-isi">
-                            {{ $item->isi_pengaduan }}
-                        </div>
-                        <div class="keluhan-tanggapan">
-                            <strong>💬 Tanggapan Operator</strong>
-                            <div style="margin-top:8px;">
-                                {{ $item->tanggapan ?? 'Belum ada tanggapan dari Operator.' }}
+                 @php
+                    $tglKirim   = data_get($item, 'created_at');
+                    $isiKeluhan = data_get($item, 'isi_keluhan');
+                    $balasan    = data_get($item, 'balasan');
+                    $tglBalas   = data_get($item, 'dibalas_at');
+                    $statusK    = data_get($item, 'status', 'menunggu');
+                @endphp
+                  <div class="keluhan-card">
+                    <div class="keluhan-header">
+                        <div>
+                            <h3 class="sesi-title">Keluhan #{{ $item->id_keluhan }}</h3>
+                            <div class="keluhan-tanggal">
+                                📅 {{ $tglKirim ? \Carbon\Carbon::parse($tglKirim)->format('d M Y, H:i') : '-' }}
                             </div>
                         </div>
+                        <span class="status {{ $statusK }}">{{ ucfirst($statusK) }}</span>
                     </div>
-                @empty
-                    <div class="kosong">
-                        <div class="kosong-icon">📋</div>
-                        <h3>Belum Ada Riwayat Keluhan</h3>
-                        <p>Keluhan yang kamu kirim akan muncul di sini.</p>
+                    <div class="keluhan-isi">{{ $isiKeluhan }}</div>
+                    <div class="keluhan-tanggapan">
+                        <strong>💬 Tanggapan Operator</strong>
+                        <div style="margin-top:8px; white-space:pre-line;">{{ $balasan ?: 'Belum ada tanggapan dari Operator.' }}</div>
+                        @if ($balasan && $tglBalas)
+                            <div style="margin-top:6px;font-size:11px;color:var(--muted);">
+                                Dibalas {{ \Carbon\Carbon::parse($tglBalas)->format('d M Y, H:i') }}
+                            </div>
+                        @endif
                     </div>
-                @endforelse
-            </div>
-
+                </div>
+            @empty
+                <div class="kosong">
+                    <div class="kosong-icon">📋</div>
+                    <h3>Belum Ada Riwayat Keluhan</h3>
+                    <p>Keluhan yang kamu kirim akan muncul di sini.</p>
+                </div>
+            @endforelse
         </div>
     </div>
+</div>
 
     <!-- NAVIGASI -->
     @include('pengemudi.partials.bottom-nav')
@@ -243,6 +247,12 @@
         });
         document.getElementById('tab-' + tab).classList.add('active');
         tombol.classList.add('active');
+    }
+
+    // Buka tab keluhan kalau URL berakhiran #keluhan (dari notifikasi balasan)
+    if (location.hash === '#keluhan') {
+        var tombolKeluhan = document.querySelectorAll('.tab-btn')[1];
+        if (tombolKeluhan) bukaTab('keluhan', tombolKeluhan);
     }
 
     function bukaSheet(id) {

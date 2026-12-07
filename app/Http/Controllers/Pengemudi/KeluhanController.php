@@ -88,7 +88,7 @@ class KeluhanController extends Controller
             'id_station'   => $request->id_station,
             'id_charger'   => $request->id_charger,
             'isi_keluhan'  => $request->isi_pengaduan,
-            'status'       => 'baru',
+            'status'       => 'menunggu',
         ]);
 
         return redirect()

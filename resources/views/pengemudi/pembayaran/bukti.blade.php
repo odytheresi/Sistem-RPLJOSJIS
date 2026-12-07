@@ -1,192 +1,101 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Bukti Transaksi</title>
-
+    @include('pengemudi.partials.phone-style')
     <style>
-        * {
-            box-sizing: border-box;
-            font-family: Arial, sans-serif;
-        }
-        body {
-            margin: 0;
-            padding: 30px;
-            background: #f1f5f9;
-            color: #1e293b;
-        }
-        .container {
-            max-width: 650px;
-            margin: auto;
-        }
-        .card {
-            background: white;
-            padding: 30px;
-            border-radius: 14px;
-            box-shadow: 0 3px 15px rgba(0,0,0,.06);
-        }
-        .header {
-            text-align: center;
-            margin-bottom: 25px;
-        }
-        .check {
-            font-size: 55px;
-            color: #16a34a;
-        }
-        .header h2 {
-            color: #16a34a;
-            margin-bottom: 8px;
-        }
-        .header p {
-            color: #64748b;
-        }
-        .detail {
-            display: flex;
-            justify-content: space-between;
-            gap: 15px;
-            padding: 13px 0;
-            border-bottom: 1px solid #e2e8f0;
-        }
-        .detail span {
-            color: #64748b;
-        }
-        .detail strong {
-            text-align: right;
-        }
-        .total {
-            margin-top: 25px;
-            padding: 20px;
-            background: #f0fdf4;
-            border-radius: 10px;
-            text-align: center;
-        }
-        .total h1 {
-            color: #16a34a;
-            margin: 10px 0 0;
-        }
-        .buttons {
-            display: flex;
-            gap: 12px;
-            margin-top: 25px;
-        }
-        .buttons a {
-            flex: 1;
-            padding: 13px;
-            border: none;
-            border-radius: 8px;
-            text-align: center;
-            text-decoration: none;
-            font-weight: bold;
-            cursor: pointer;
-            font-size: 14px;
-        }
-        .charging {
-            background: #2563eb;
-            color: white;
-        }
-        .print {
-            background: #e2e8f0;
-            color: #1e293b;
-        }
-        @media print {
-            body {
-                background: white;
-                padding: 0;
-            }
-            .card {
-                box-shadow: none;
-            }
-            .buttons {
-                display: none;
-            }
-        }
-        @media (max-width: 500px) {
-            body {
-                padding: 15px;
-            }
-            .card {
-                padding: 20px;
-            }
-            .buttons {
-                flex-direction: column;
-            }
+        .phone > :not(.screen) a[href*="profile"]{display:none !important}
+
+        .phone *{box-sizing:border-box}
+        .phone .hero{height:auto !important;min-height:0 !important;padding-bottom:22px !important}
+        .phone .body{margin-top:0 !important;padding-top:16px !important}
+        .hero .sub{margin:8px 0 0;font-size:12.5px;line-height:1.5;opacity:.92}
+        .phone p{font-size:13px;line-height:1.5}
+
+        .form-card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 4px 14px rgba(22,39,72,.05)}
+
+        .sukses{text-align:center;padding:6px 0 14px}
+        .centang{width:56px;height:56px;margin:0 auto 10px;border-radius:50%;background:var(--green-soft);color:var(--green-dark);display:grid;place-items:center;font-size:30px;font-weight:800}
+        .sukses h2{margin:0 0 4px;font-size:16px;color:var(--green-dark)}
+        .sukses p{margin:0;color:var(--muted)}
+
+        .d-row{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}
+        .d-row span:first-child{color:var(--muted)}
+        .d-row strong{text-align:right;font-weight:700;overflow-wrap:anywhere}
+
+        .sheet-total{background:var(--green-soft);border:1.5px solid var(--green);border-radius:16px;padding:12px 14px;margin:14px 0 0;text-align:center}
+        .sheet-total small{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+        .sheet-total strong{color:var(--green-dark);font-size:24px;font-weight:800}
+
+        .buttons{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+        .buttons a{display:block;padding:13px;border-radius:16px;text-align:center;font-size:14px;font-weight:700}
+        .btn-charging{color:#fff;background:linear-gradient(135deg,var(--green),var(--green-deep));box-shadow:0 10px 22px rgba(61,158,113,.3)}
+        .btn-print{color:var(--green-dark);background:#fff;border:1.5px solid var(--green)}
+
+        @media print{
+            .buttons,.phone > :not(.screen){display:none !important}
         }
     </style>
 </head>
-<body>
-<div class="container">
-    <div class="card">
+<body class="in-phone">
+<div class="phone">
+    <div class="screen">
 
-        <div class="header">
-            <div class="check">✓</div>
-            <h2>PEMBAYARAN BERHASIL</h2>
-            <p>Terima kasih telah menggunakan layanan EV Charging.</p>
-            <strong>Bukti Transaksi Pembayaran</strong>
+        <!-- HEADER -->
+        <div class="hero">
+            <div class="hero-top">
+                <div>
+                    <small>Sistem Manajemen Charging EV</small>
+                    <h1>Bukti Transaksi 🧾</h1>
+                </div>
+            </div>
+            <p class="sub">Terima kasih telah menggunakan layanan EV Charging.</p>
         </div>
 
-        <hr>
+        <div class="body">
+            <div class="form-card">
 
-        <div class="detail">
-            <span>Nomor Transaksi</span>
-            <strong>TRX-{{ $transaksi->id_transaksi }}</strong>
+                <div class="sukses">
+                    <div class="centang">✓</div>
+                    <h2>PEMBAYARAN BERHASIL</h2>
+                    <p>Bukti Transaksi Pembayaran</p>
+                </div>
+
+                <div class="d-row"><span>Nomor Transaksi</span><strong>TRX-{{ $transaksi->id_transaksi }}</strong></div>
+                <div class="d-row"><span>Nomor Sesi</span><strong>{{ $transaksi->id_sesi }}</strong></div>
+                <div class="d-row">
+                    <span>Tanggal Pembayaran</span>
+                    <strong>{{ \Carbon\Carbon::parse($transaksi->wkt_byr)->format('d-m-Y H:i') }}</strong>
+                </div>
+                <div class="d-row"><span>Metode Pembayaran</span><strong>{{ $transaksi->mtd_bayar }}</strong></div>
+                <div class="d-row">
+                    <span>Energi Target</span>
+                    <strong>{{ number_format($transaksi->energi_pakai, 2, ',', '.') }} kWh</strong>
+                </div>
+                <div class="d-row"><span>Status Charging</span><strong>{{ ucfirst($transaksi->status_sesi ?? 'menunggu') }}</strong></div>
+                <div class="d-row"><span>Status Pembayaran</span><strong style="color:#15803d;">Berhasil</strong></div>
+
+                <div class="sheet-total">
+                    <small>Total Pembayaran</small>
+                    <strong>Rp {{ number_format($transaksi->jumlah, 0, ',', '.') }}</strong>
+                </div>
+
+                <div class="buttons">
+                    <a href="{{ route('pengemudi.charging.index') }}" class="btn-charging">
+                        ⚡ Kembali ke Mulai Charging
+                    </a>
+                    <a href="{{ route('pengemudi.pembayaran.bukti.pdf', $transaksi->id_transaksi) }}" class="btn-print">
+                        📄 Cetak Bukti PDF
+                    </a>
+                </div>
+
+            </div>
         </div>
-
-        <div class="detail">
-            <span>Nomor Sesi</span>
-            <strong>{{ $transaksi->id_sesi }}</strong>
-        </div>
-
-        <div class="detail">
-            <span>Tanggal Pembayaran</span>
-            <strong>
-                {{ \Carbon\Carbon::parse($transaksi->wkt_byr)->format('d-m-Y H:i') }}
-            </strong>
-        </div>
-
-        <div class="detail">
-            <span>Metode Pembayaran</span>
-            <strong>{{ $transaksi->mtd_bayar }}</strong>
-        </div>
-
-        <div class="detail">
-            <span>Energi Target</span>
-            <strong>
-                {{ number_format($transaksi->energi_pakai, 2, ',', '.') }} kWh
-            </strong>
-        </div>
-
-        <div class="detail">
-            <span>Status Charging</span>
-            <strong>{{ ucfirst($transaksi->status_sesi ?? 'menunggu') }}</strong>
-        </div>
-
-        <div class="detail">
-            <span>Status Pembayaran</span>
-            <strong style="color: #16a34a;">Berhasil</strong>
-        </div>
-
-        <div class="total">
-            <span>Total Pembayaran</span>
-            <h1>
-                Rp {{ number_format($transaksi->jumlah, 0, ',', '.') }}
-            </h1>
-        </div>
-
-        <div class="buttons">
-            <a href="{{ route('pengemudi.charging.index') }}"
-               class="charging">
-                ⚡ Kembali ke Mulai Charging
-            </a>
-
-            <a href="{{ route('pengemudi.pembayaran.bukti.pdf', $transaksi->id_transaksi) }}"
-               class="print">
-                📄 Cetak Bukti PDF
-            </a>
-        </div>
-
     </div>
+
+    @include('pengemudi.partials.bottom-nav')
 </div>
 </body>
 </html>

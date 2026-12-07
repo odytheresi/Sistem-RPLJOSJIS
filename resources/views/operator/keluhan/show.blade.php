@@ -241,6 +241,34 @@
             </div>
         </section>
 
+            <section class="dashboard-panel">
+        <div class="panel-header">
+            <div>
+                <h3 class="section-title">Balasan Operator</h3>
+                <div class="section-subtitle">
+                    @if ($keluhan->dibalas_at)
+                        Terakhir dibalas {{ \Carbon\Carbon::parse($keluhan->dibalas_at)->format('d M Y, H:i') }}
+                    @else
+                        Belum ada balasan. Pengemudi akan menerima notifikasi setelah Anda membalas.
+                    @endif
+                </div>
+            </div>
+        </div>
+        <div class="panel-body">
+            <form action="{{ route('operator.keluhan.balas', $keluhan) }}" method="POST">
+                @csrf
+                @method('PATCH')
+                <div class="form-group">
+                    <textarea name="balasan" class="form-control @error('balasan') is-invalid @enderror"
+                            required maxlength="2000"
+                            placeholder="Tulis balasan untuk pengemudi...">{{ old('balasan', $keluhan->balasan) }}</textarea>
+                    @error('balasan')<span class="field-error">{{ $message }}</span>@enderror
+                </div>
+                <button type="submit" class="btn btn-sm">Kirim Balasan</button>
+            </form>
+        </div>
+      </section>
+
         <section class="dashboard-panel">
             <div class="panel-header">
                 <div>

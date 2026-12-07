@@ -1,152 +1,105 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Scan QRIS Pembayaran</title>
+    @include('pengemudi.partials.phone-style')
 
     <script src="https://unpkg.com/html5-qrcode"></script>
 
     <style>
-        * {
-            box-sizing: border-box;
-            font-family: Arial, sans-serif;
-        }
-        body {
-            margin: 0;
-            padding: 25px 15px;
-            background: #f1f5f9;
-            color: #1e293b;
-        }
-        .container {
-            max-width: 500px;
-            margin: auto;
-        }
-        .card {
-            background: white;
-            padding: 22px;
-            border-radius: 14px;
-            margin-bottom: 18px;
-            box-shadow: 0 3px 12px rgba(0,0,0,.05);
-        }
-        h2 {
-            margin-top: 0;
-            text-align: center;
-        }
-        .amount {
-            text-align: center;
-            color: #16a34a;
-            font-size: 27px;
-            font-weight: bold;
-            margin: 15px 0;
-        }
-        .info {
-            text-align: center;
-            color: #64748b;
-            font-size: 14px;
-        }
-        #reader {
-            width: 100%;
-            overflow: hidden;
-            border-radius: 10px;
-        }
-        .status {
-            padding: 13px;
-            border-radius: 8px;
-            background: #eff6ff;
-            color: #1d4ed8;
-            text-align: center;
-            margin-top: 15px;
-            font-size: 14px;
-        }
-        .status.success {
-            background: #dcfce7;
-            color: #166534;
-        }
-        .status.error {
-            background: #fee2e2;
-            color: #991b1b;
-        }
-        button, .back {
-            display: block;
-            width: 100%;
-            padding: 14px;
-            border: none;
-            border-radius: 8px;
-            margin-top: 15px;
-            font-size: 15px;
-            font-weight: bold;
-            text-align: center;
-            text-decoration: none;
-            cursor: pointer;
-        }
-        .confirm {
-            background: #16a34a;
-            color: white;
-        }
-        .confirm:disabled {
-            background: #94a3b8;
-            cursor: not-allowed;
-        }
-        .restart {
-            background: #2563eb;
-            color: white;
-        }
-        .back {
-            background: #e2e8f0;
-            color: #334155;
-        }
-        .hidden {
-            display: none;
-        }
+        .phone > :not(.screen) a[href*="profile"]{display:none !important}
+
+        .phone *{box-sizing:border-box}
+        .phone .hero{height:auto !important;min-height:0 !important;padding-bottom:22px !important}
+        .phone .body{margin-top:0 !important;padding-top:16px !important}
+        .hero .sub{margin:8px 0 0;font-size:12.5px;line-height:1.5;opacity:.92}
+        .phone p{font-size:13px;line-height:1.5}
+
+        .top-row{display:flex;align-items:center;gap:12px}
+        .back-btn{width:40px;height:40px;border-radius:14px;background:rgba(255,255,255,.2);color:#fff;display:grid;place-items:center;flex-shrink:0}
+        .back-btn:hover{background:rgba(255,255,255,.32)}
+        .back-btn svg{width:20px;height:20px}
+
+        .form-card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:16px;box-shadow:0 4px 14px rgba(22,39,72,.05)}
+        .info{text-align:center;color:var(--muted);font-size:13px;margin:4px 0}
+
+        .sheet-total{background:var(--green-soft);border:1.5px solid var(--green);border-radius:16px;padding:12px 14px;margin:12px 0;text-align:center}
+        .sheet-total small{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+        .sheet-total strong{color:var(--green-dark);font-size:24px;font-weight:800}
+
+        #reader{width:100%;overflow:hidden;border-radius:16px;border:1px solid var(--line)}
+
+        .status{padding:12px 14px;border-radius:14px;background:var(--green-soft);color:var(--green-dark);text-align:center;margin-top:14px;font-size:13px;line-height:1.5}
+        .status.success{background:#dcfce7;color:#166534}
+        .status.error{background:#ffe4df;color:#b42318}
+
+        .btn-aksi,.back{display:block;width:100%;margin-top:12px;padding:14px;border:0;border-radius:16px;font:inherit;font-size:15px;font-weight:700;text-align:center;cursor:pointer}
+        .confirm{color:#fff;background:linear-gradient(135deg,var(--green),var(--green-deep));box-shadow:0 10px 22px rgba(61,158,113,.3)}
+        .confirm:disabled{background:#999;box-shadow:none;cursor:not-allowed}
+        .restart{color:#fff;background:var(--green-dark)}
+        .back{background:#fff;color:var(--text,#172033);border:1px solid var(--line)}
+        .hidden{display:none}
     </style>
 </head>
-<body>
-<div class="container">
-    <div class="card">
-        <h2>Pembayaran QRIS</h2>
-        <p class="info">
-            Nomor Transaksi: {{ $transaksi->id_transaksi }}
-        </p>
-        <p class="info">Total Tagihan</p>
-        <div class="amount">
-            Rp {{ number_format($transaksi->jumlah, 0, ',', '.') }}
+<body class="in-phone">
+<div class="phone">
+    <div class="screen">
+
+        <!-- HEADER -->
+        <div class="hero">
+            <div class="hero-top">
+                <div class="top-row">
+                    <a href="{{ route('pengemudi.pembayaran.index') }}" class="back-btn" title="Kembali" aria-label="Kembali">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                    </a>
+                    <div>
+                        <small>Sistem Manajemen Charging EV</small>
+                        <h1>Pembayaran QRIS 📷</h1>
+                    </div>
+                </div>
+            </div>
+            <p class="sub">Arahkan kamera HP ke QR Code yang tampil pada mesin charger.</p>
         </div>
-        <p class="info">
-            Arahkan kamera HP ke QR Code yang tampil pada mesin charger.
-        </p>
-    </div>
-    <div class="card">
-        <div id="reader"></div>
-        <div id="status" class="status">
-            Mengaktifkan kamera...
+
+        <div class="body">
+
+            <div class="form-card">
+                <p class="info">Nomor Transaksi: {{ $transaksi->id_transaksi }}</p>
+                <div class="sheet-total">
+                    <small>Total Tagihan</small>
+                    <strong>Rp {{ number_format($transaksi->jumlah, 0, ',', '.') }}</strong>
+                </div>
+            </div>
+
+            <div class="form-card">
+                <div id="reader"></div>
+                <div id="status" class="status">Mengaktifkan kamera...</div>
+
+                <button type="button" id="restartButton" class="btn-aksi restart hidden">
+                    Buka Kamera
+                </button>
+
+                <form id="paymentForm"
+                      action="{{ route('pengemudi.pembayaran.qr.konfirmasi', $transaksi->id_transaksi) }}"
+                      method="POST">
+                    @csrf
+                    <input type="hidden" name="scanned_qr" id="scannedQr">
+                    <button type="submit" id="confirmButton" class="btn-aksi confirm" disabled>
+                        Konfirmasi Pembayaran
+                    </button>
+                </form>
+
+                <a href="{{ route('pengemudi.pembayaran.index') }}" class="back">Kembali</a>
+            </div>
+
         </div>
-        <button type="button" id="restartButton"
-                class="restart hidden">
-            Buka Kamera
-        </button>
-        <form id="paymentForm"
-              action="{{ route('pengemudi.pembayaran.qr.konfirmasi', $transaksi->id_transaksi) }}"
-              method="POST">
-            @csrf
-            <input type="hidden"
-                   name="scanned_qr"
-                   id="scannedQr">
-            <button type="submit"
-                    id="confirmButton"
-                    class="confirm"
-                    disabled>
-                Konfirmasi Pembayaran
-            </button>
-        </form>
-        <a href="{{ route('pengemudi.pembayaran.index') }}"
-           class="back">
-            Kembali
-        </a>
     </div>
+
+    @include('pengemudi.partials.bottom-nav')
 </div>
-@include('pengemudi.partials.bottom-nav')
+
 @php
     $expectedQr = 'EVCHARGING|TRX=' . $transaksi->id_transaksi
         . '|AMOUNT=' . number_format((float) $transaksi->jumlah, 2, '.', '');

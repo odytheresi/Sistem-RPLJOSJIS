@@ -255,7 +255,7 @@
                                          style="display:none"
                                          onclick="pilihCharger(this, '{{ $charger->id_charger }}')">
                                         <h3>{{ $charger->kd_charger }}</h3>
-                                        <p>Tipe Konektor: <strong>{{ $charger->nama_konektor ?? '-' }}</strong></p>
+                                        <p>Tipe Konektor: <strong>{{ $charger->nm_konektor ?? '-' }}</strong></p>
                                         <p>Jenis Charging: {{ $charger->jenis_charging }}</p>
                                         <p>Daya: {{ $charger->daya_maks }} kW</p>
                                         <p>Tarif: Rp{{ number_format($charger->tarif->harga_per_kwh, 0, ',', '.') }}/kWh</p>

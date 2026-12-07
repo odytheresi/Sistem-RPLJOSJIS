@@ -21,6 +21,10 @@ class Keluhan extends Model
         'status',
     ];
 
+    protected $casts = [
+        'dibalas_at' => 'datetime',
+    ];
+
     public function station(): BelongsTo
     {
         return $this->belongsTo(

@@ -23,7 +23,7 @@ class StationController extends Controller
                 'c.kd_charger',
                 'c.daya_maks',
                 'c.status as status_charger',
-                'tk.nama_konektor as nm_konektor',
+                'tk.nama_konektor as nama_konektor',
                 'tk.jenis_charging'
             )
             ->orderBy('s.nama_st')
