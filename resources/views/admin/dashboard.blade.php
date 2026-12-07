@@ -37,7 +37,7 @@
 <div class="row g-4 mb-4">
     <!-- Kiri: 4 kartu utama (2x2) -->
     <div class="col-12 col-xl-8">
-        <div class="row g-4" id="kartuUtama"></div>
+        <div class="row g-4 h100" id="kartuUtama"></div>
     </div>
 
     <!-- Kanan: donut role -->

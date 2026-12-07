@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="csrf-token" content="{{ csrf_token() }}">
 <title>Lokasi Stasiun - EVChargeHub</title>
 <!-- Leaflet CSS untuk Peta -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -164,69 +165,12 @@
     .badge.red, .badge-error { background: #fee2e2; color: #b91c1c; }
     .badge.blue, .badge-digunakan { background: #dbeafe; color: #1d4ed8; }
 
-    /* ===== FILTER CARD (index charger) ===== */
-    .filter-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-        gap: 14px;
-        margin-bottom: 22px;
-    }
-    .filter-card {
-        display: block;
-        background: white;
-        border: 1px solid var(--line);
-        border-radius: 15px;
-        padding: 18px;
-        box-shadow: 0 4px 16px #16274805;
-        color: var(--text);
-        transition: .2s;
-    }
-    .filter-card:hover { transform: translateY(-3px); border-color: #a6d8bf; color: var(--text); }
-    .filter-card.active { border-color: var(--green); box-shadow: 0 0 0 3px #3d9e7122; }
-    .filter-num { font-size: 28px; font-weight: 800; letter-spacing: -1px; }
-    .filter-label { margin-top: 6px; font-size: 11px; color: #77849a; font-weight: 600; }
-
-    /* ===== FORM ===== */
-    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
-    .form-grid .form-group { margin-bottom: 0; }
-    .form-grid { margin-bottom: 20px; }
-    .form-group label { font-weight: 700; font-size: 12px; color: #475569; }
-    .form-control {
-        padding: 11px 13px;
-        border: 1px solid var(--line);
-        border-radius: 10px;
-        font-size: 13px;
-        font-family: inherit;
-        background: #fff;
-        color: var(--text);
-        outline: none;
-        transition: .2s;
-        width: 100%;
-    }
-    .form-control:focus { border-color: var(--green); box-shadow: 0 0 0 3px #3d9e7122; }
-    .form-control.is-invalid { border-color: #dc2626; }
-    .field-error { color: #b91c1c; font-size: 11px; }
-    .form-actions { display: flex; gap: 10px; margin-top: 8px; }
-
-    /* ===== DETAIL LIST (show charger) ===== */
-    .detail { display: grid; grid-template-columns: 200px 1fr; row-gap: 14px; }
-    .detail dt { color: var(--muted); font-size: 12px; }
-    .detail dd { margin: 0; font-weight: 700; color: var(--text); }
-    .inline-status { display: flex; gap: 8px; align-items: center; }
-    .inline-status select { width: auto; }
-
     .dashboard-footer { text-align: center; color: #98a2b3; font-size: 11px; padding: 10px; }
 
     @media (max-width: 900px) {
         body { flex-direction: column; }
         .sidebar { width: 100%; }
         .main { padding: 22px 18px; }
-    }
-    @media (max-width: 640px) {
-        .form-grid { grid-template-columns: 1fr; }
-        .detail { grid-template-columns: 1fr; row-gap: 4px; }
-        .detail dd { margin-bottom: 10px; }
     }
 </style>
 <style>
@@ -280,6 +224,12 @@
     .st-item .st-addr { color: var(--muted); font-size: 11px; margin: 3px 0 8px; }
     .st-item .st-meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 
+    /* Stasiun yang sedang tidak bisa digunakan */
+    .st-item.down { background: #fafafa; border-style: dashed; }
+    .st-item.down .st-name { color: #64748b; }
+    .st-item.down:hover { border-color: #fca5a5; }
+    .st-warn { margin-top: 8px; font-size: 11px; font-weight: 700; color: #b91c1c; }
+
     .route-card {
         display: none; border: 1px solid var(--green); border-radius: 14px;
         padding: 14px; margin-bottom: 14px; background: #f6fcf9;
@@ -325,15 +275,72 @@
     }
     .ev-pin span { transform: rotate(45deg); font-size: 14px; }
     .ev-pin.sel { background: #dc2626; }
+    .ev-pin.down { background: #94a3b8; }
     .user-dot {
         background: #1a73e8; width: 18px; height: 18px; border-radius: 50%;
         border: 3px solid #fff; box-shadow: 0 0 0 4px rgba(26,115,232,.3), 0 2px 6px rgba(0,0,0,.5);
     }
 
+    /* ===== MODAL "TIDAK BISA DIGUNAKAN" (+ dipakai ulang untuk modal CRUD) ===== */
+    .modal-overlay {
+        position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5);
+        display: flex; align-items: center; justify-content: center;
+        opacity: 0; visibility: hidden; transition: all .2s ease; z-index: 2000; padding: 16px;
+    }
+    .modal-overlay.active { opacity: 1; visibility: visible; }
+    .modal-box {
+        background: #fff; width: 100%; max-width: 480px; border-radius: 15px; padding: 22px;
+        border: 1px solid var(--line); box-shadow: 0 10px 25px rgba(0,0,0,.1);
+        transform: translateY(10px); transition: transform .2s ease; max-height: 90vh; overflow-y: auto;
+    }
+    .modal-overlay.active .modal-box { transform: translateY(0); }
+    .modal-header {
+        display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+        margin-bottom: 14px; border-bottom: 1px solid #edf0f5; padding-bottom: 12px;
+    }
+    .modal-header h3 { font-size: 16px; font-weight: 800; color: #b91c1c; line-height: 1.4; }
+    .modal-close {
+        background: #f1f5f9; border: 0; width: 28px; height: 28px; border-radius: 50%;
+        cursor: pointer; color: #64748b; font-size: 16px; flex-shrink: 0;
+    }
+    .ua-intro { font-size: 13px; color: #475569; margin-bottom: 12px; line-height: 1.6; }
+    .ua-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    .ua-list li { border: 1px solid #f0f2f6; background: #f8fafc; border-radius: 12px; padding: 12px 14px; }
+    .ua-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .ua-head strong { font-size: 13px; }
+    .ua-detail { margin-top: 8px; font-size: 12px; color: #475569; line-height: 1.6; }
+    .ua-detail b { color: var(--text); }
+    .modal-footer { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; }
+
+    /* ===== TAMBAHAN: MODAL CRUD LOKASI (tambah / edit / detail / hapus) ===== */
+    .modal-box.wide { max-width: 640px; }
+    .modal-header h3.neutral { color: var(--text); }
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 12px; font-weight: 700; color: #475569; margin-bottom: 6px; }
+    .form-control {
+        width: 100%; padding: 11px 14px; font-size: 13px; font-family: inherit; color: var(--text);
+        background: #fff; border: 1px solid var(--line); border-radius: 10px; outline: none; transition: .2s;
+    }
+    .form-control:focus { border-color: var(--green); box-shadow: 0 0 0 3px #3d9e7122; }
+    .form-control.is-invalid { border-color: #dc2626; }
+    textarea.form-control { resize: vertical; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-text { color: var(--muted); font-size: 11px; margin-top: 5px; }
+    .invalid-feedback { color: #b91c1c; font-size: 11px; margin-top: 4px; }
+
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .detail-item { border: 1px solid #f0f2f6; background: #f8fafc; border-radius: 12px; padding: 10px 14px; }
+    .detail-item.full { grid-column: 1 / -1; }
+    .detail-item .d-label { font-size: 10px; font-weight: 800; color: #78869b; text-transform: uppercase; letter-spacing: .5px; }
+    .detail-item .d-value { font-size: 13px; color: var(--text); margin-top: 4px; line-height: 1.5; word-break: break-word; }
+
+    .del-warn { margin-top: 10px; font-size: 12px; font-weight: 700; color: #9a3412; background: #ffedd5; border-radius: 10px; padding: 10px 12px; }
+
     @media (max-width: 900px) {
         .nav-layout { grid-template-columns: 1fr; }
         .map-wrap { order: 1; min-height: 420px; }
         .nav-side { order: 2; border-right: 0; border-top: 1px solid #edf0f5; max-height: none; }
+        .form-row, .detail-grid { grid-template-columns: 1fr; }
     }
 </style>
 </head>
@@ -342,16 +349,66 @@
     @php
         // Data stasiun untuk JavaScript (hanya yang punya koordinat)
         $stationsData = isset($chargingStations)
-            ? $chargingStations->filter(fn($s) => $s->latitude && $s->longitude)->map(fn($s) => [
-                'id'       => (string) $s->getKey(),
-                'nama'     => $s->nama_st,
-                'alamat'   => $s->alamat,
-                'lat'      => (float) $s->latitude,
-                'lng'      => (float) $s->longitude,
-                'status'   => $s->status ?? 'Aktif',
-                'total'    => $s->chargers->count(),
-                'tersedia' => $s->chargers->where('status', 'tersedia')->count(),
-            ])->values()
+            ? $chargingStations->filter(fn($s) => $s->latitude && $s->longitude)->map(function ($s) {
+
+                // Charger yang tidak tersedia + alasan (status & keterangan maintenance yang masih berjalan)
+                $masalah = $s->chargers->filter(fn($c) => $c->status !== 'tersedia')->map(function ($c) {
+                    $list  = $c->perbaikan;
+                    $list  = ($list instanceof \Illuminate\Support\Collection) ? $list : collect($list ? [$list] : []);
+                    $aktif = $list->whereIn('status', ['dijadwalkan', 'proses'])->sortByDesc('tgl_jadwal')->first();
+
+                    return [
+                        'kode'       => $c->kd_charger,
+                        'status'     => $c->status,
+                        'jenis'      => $aktif->jenis_maintenance ?? null,
+                        'keterangan' => $aktif->keterangan ?? null,
+                        'status_mt'  => $aktif->status ?? null,
+                        'tgl'        => ($aktif && $aktif->tgl_jadwal) ? \Carbon\Carbon::parse($aktif->tgl_jadwal)->format('d M Y') : null,
+                    ];
+                })->values();
+
+                return [
+                    'id'       => (string) $s->getKey(),
+                    'nama'     => $s->nama_st,
+                    'alamat'   => $s->alamat,
+                    'lat'      => (float) $s->latitude,
+                    'lng'      => (float) $s->longitude,
+                    'status'   => $s->status ?? 'Aktif',
+                    'total'    => $s->chargers->count(),
+                    'tersedia' => $s->chargers->where('status', 'tersedia')->count(),
+                    'masalah'  => $masalah,
+                ];
+            })->values()
+            : collect();
+
+        // TAMBAHAN: data SEMUA stasiun (termasuk yang belum punya koordinat) untuk modal detail / edit / hapus
+        $crudData = isset($chargingStations)
+            ? $chargingStations->map(function ($s) {
+                return [
+                    'id'       => (string) $s->getKey(),
+                    'nama'     => $s->nama_st,
+                    'alamat'   => $s->alamat,
+                    'lat'      => $s->latitude,
+                    'lng'      => $s->longitude,
+                    'status'   => strtolower($s->status ?? 'aktif'),
+                    'total'    => $s->chargers->count(),
+                    'tersedia' => $s->chargers->where('status', 'tersedia')->count(),
+                    'chargers' => $s->chargers->map(function ($c) {
+                        $tarif = 'Belum diatur';
+                        if ($c->tarifs && $c->tarifs->count() > 0) {
+                            $t = $c->tarifs->sortByDesc('berlaku_mulai')->first();
+                            $tarif = 'Rp ' . number_format($t->harga_per_kWh, 0, ',', '.');
+                        }
+                        return [
+                            'kode'     => $c->kd_charger,
+                            'konektor' => $c->konektor ? $c->konektor->nama_konektor : '-',
+                            'daya'     => $c->daya_maks,
+                            'tarif'    => $tarif,
+                            'status'   => $c->status,
+                        ];
+                    })->values(),
+                ];
+            })->values()
             : collect();
     @endphp
 
@@ -362,7 +419,6 @@
             <a href="{{ url('/operator/dashboard') }}">📊 Dashboard</a>
             <a href="{{ url('/operator/lokasi_stasiun') }}" class="active">📍 Lokasi Stasiun</a>
             <a href="{{ route('operator.charger.index') }}">🔌 Charger</a>
-            <a href="{{ url('/operator/tarif') }}">💰 Tarif</a>
             <a href="{{ url('/operator/keluhan') }}">📝 Keluhan</a>
             <a href="{{ url('/operator/maintenance') }}">📈 Maintenance</a>
         </nav>
@@ -375,8 +431,29 @@
                 <h2>Lokasi Stasiun</h2>
                 <p>Kelola dan pantau seluruh lokasi stasiun beserta perangkat charger secara menyeluruh.</p>
             </div>
-            <a href="{{ route('operator.dashboard') }}" class="btn">← Kembali ke Dashboard</a>
+            <div class="actions">
+                <button type="button" class="btn btn-light" onclick="bukaForm('create')">➕ Tambah Lokasi</button>
+                <a href="{{ route('operator.dashboard') }}" class="btn">← Kembali ke Dashboard</a>
+            </div>
         </div>
+
+        <!-- TAMBAHAN: Notifikasi hasil aksi -->
+        @if(session('success'))
+            <div class="alert alert-success">{{ session('success') }}</div>
+        @endif
+        @if(session('error'))
+            <div class="alert alert-error">{{ session('error') }}</div>
+        @endif
+        @if($errors->any())
+            <div class="alert alert-error">
+                Data lokasi belum dapat disimpan:
+                <ul>
+                    @foreach($errors->all() as $err)
+                        <li>{{ $err }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
         <!-- ===== PANEL NAVIGASI ===== -->
         <section class="dashboard-panel" id="navPanel">
@@ -455,11 +532,26 @@
                                 <span class="panel-count">Total Unit: {{ $station->chargers->count() }} Charger</span>
 
                                 @if($station->latitude && $station->longitude)
-                                    <button type="button" class="btn btn-sm"
-                                            onclick="pilihStasiun('{{ $station->getKey() }}')">
-                                        🧭 Rute ke Sini
-                                    </button>
+                                    @if($station->chargers->where('status', 'tersedia')->count() > 0)
+                                        <button type="button" class="btn btn-sm"
+                                                onclick="pilihStasiun('{{ $station->getKey() }}')">
+                                            🧭 Rute ke Sini
+                                        </button>
+                                    @else
+                                        <button type="button" class="btn btn-sm btn-danger"
+                                                onclick="pilihStasiun('{{ $station->getKey() }}')">
+                                            ⛔ Tidak Tersedia
+                                        </button>
+                                    @endif
                                 @endif
+
+                                <!-- TAMBAHAN: aksi detail / edit / hapus -->
+                                <button type="button" class="btn btn-sm btn-light"
+                                        onclick="lihatDetail('{{ $station->getKey() }}')">🔎 Detail</button>
+                                <button type="button" class="btn btn-sm btn-light"
+                                        onclick="bukaForm('edit', '{{ $station->getKey() }}')">✏️ Edit</button>
+                                <button type="button" class="btn btn-sm btn-danger"
+                                        onclick="konfirmasiHapus('{{ $station->getKey() }}')">🗑 Hapus</button>
                             </div>
                         </div>
 
@@ -525,6 +617,121 @@
 
     </main>
 
+    <!-- ===== MODAL: STASIUN TIDAK BISA DIGUNAKAN ===== -->
+    <div class="modal-overlay" id="uaModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3 id="uaTitle">Stasiun sedang tidak bisa digunakan</h3>
+                <button type="button" class="modal-close" onclick="tutupTidakTersedia()">×</button>
+            </div>
+            <div id="uaBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn" onclick="tutupTidakTersedia()">Mengerti</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== TAMBAHAN MODAL: FORM TAMBAH / EDIT LOKASI ===== -->
+    <div class="modal-overlay" id="formModal">
+        <div class="modal-box wide">
+            <div class="modal-header">
+                <h3 class="neutral" id="formTitle">Tambah Lokasi Stasiun</h3>
+                <button type="button" class="modal-close" onclick="tutupModal('formModal')">×</button>
+            </div>
+
+            <form id="stationForm" action="{{ route('operator.station.store') }}" method="POST" novalidate>
+                @csrf
+                <input type="hidden" name="_method" id="fMethod" value="PUT" disabled>
+                <input type="hidden" name="_mode" id="fMode" value="create">
+                <input type="hidden" name="_id" id="fId" value="">
+
+                <div class="form-group">
+                    <label for="nama_st">Nama stasiun</label>
+                    <input type="text" id="nama_st" name="nama_st" maxlength="100"
+                           class="form-control @error('nama_st') is-invalid @enderror"
+                           value="{{ old('nama_st') }}" required>
+                    @error('nama_st') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                </div>
+
+                <div class="form-group">
+                    <label for="alamat">Alamat</label>
+                    <textarea id="alamat" name="alamat" rows="3"
+                              class="form-control @error('alamat') is-invalid @enderror"
+                              required>{{ old('alamat') }}</textarea>
+                    @error('alamat') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="latitude">Latitude</label>
+                        <input type="number" id="latitude" name="latitude" step="any" min="-90" max="90"
+                               class="form-control @error('latitude') is-invalid @enderror"
+                               value="{{ old('latitude') }}" placeholder="-7.795580" required>
+                        @error('latitude') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="form-group">
+                        <label for="longitude">Longitude</label>
+                        <input type="number" id="longitude" name="longitude" step="any" min="-180" max="180"
+                               class="form-control @error('longitude') is-invalid @enderror"
+                               value="{{ old('longitude') }}" placeholder="110.369490" required>
+                        @error('longitude') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    </div>
+                </div>
+                <div class="form-text" style="margin:-6px 0 14px">Koordinat dipakai untuk menampilkan lokasi station di peta pengemudi.</div>
+
+                <div class="form-group">
+                    <label for="status">Status station</label>
+                    <select id="status" name="status"
+                            class="form-control @error('status') is-invalid @enderror" required>
+                        @foreach (['aktif' => 'Aktif', 'nonaktif' => 'Nonaktif', 'maintenance' => 'Maintenance'] as $value => $label)
+                            <option value="{{ $value }}" @selected(old('status', 'aktif') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    @error('status') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" onclick="tutupModal('formModal')">Batal</button>
+                    <button type="submit" class="btn" id="formSubmit">Simpan station</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===== TAMBAHAN MODAL: DETAIL LOKASI ===== -->
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal-box wide">
+            <div class="modal-header">
+                <h3 class="neutral" id="detailTitle">Detail Lokasi</h3>
+                <button type="button" class="modal-close" onclick="tutupModal('detailModal')">×</button>
+            </div>
+            <div id="detailBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" id="detailEdit">✏️ Edit</button>
+                <button type="button" class="btn" onclick="tutupModal('detailModal')">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== TAMBAHAN MODAL: KONFIRMASI HAPUS ===== -->
+    <div class="modal-overlay" id="deleteModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3 id="deleteTitle">Hapus lokasi stasiun?</h3>
+                <button type="button" class="modal-close" onclick="tutupModal('deleteModal')">×</button>
+            </div>
+            <div id="deleteBody"></div>
+            <form id="deleteForm" method="POST" action="">
+                @csrf
+                @method('DELETE')
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" onclick="tutupModal('deleteModal')">Batal</button>
+                    <button type="submit" class="btn btn-danger">🗑 Ya, Hapus</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Leaflet JS untuk Peta -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
@@ -534,6 +741,7 @@
          *  - Stasiun terdekat   : Haversine + OSRM Table (jarak & waktu jalan)
          *  - Rute mobil + ETA   : OSRM Route (profil driving)
          *  - Ikuti rute         : snap ke rute, reroute otomatis, notifikasi belokan
+         *  - Stasiun tanpa charger tersedia tidak bisa dipilih (ditampilkan alasannya)
          * ===================================================== */
         const STATIONS = @json($stationsData);
         const OSRM = 'https://router.project-osrm.org';   // server demo; untuk produksi gunakan server OSRM/ORS sendiri
@@ -546,6 +754,9 @@
 
         const $ = id => document.getElementById(id);
         const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+        // Stasiun dianggap tidak bisa digunakan jika tidak ada satu pun charger yang tersedia
+        const isDown = s => s.tersedia === 0;
 
         /* ---------- Helper ---------- */
         function hav4(la1, ln1, la2, ln2) {
@@ -582,20 +793,24 @@
         }).addTo(map);
         map.on('dragstart', () => { if (navigating) follow = false; });
 
-        function pinIcon(sel) {
+        function pinIcon(sel, down) {
             return L.divIcon({
                 className: '',
-                html: '<div class="ev-pin' + (sel ? ' sel' : '') + '"><span>⚡</span></div>',
+                html: '<div class="ev-pin' + (down ? ' down' : '') + (sel ? ' sel' : '') + '"><span>⚡</span></div>',
                 iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28]
             });
         }
 
         STATIONS.forEach(s => {
-            const m = L.marker([s.lat, s.lng], { icon: pinIcon(false) }).addTo(map);
+            const down = isDown(s);
+            const m = L.marker([s.lat, s.lng], { icon: pinIcon(false, down) }).addTo(map);
+            const tombol = down
+                ? '<small style="color:#b91c1c;font-weight:700">⛔ Sedang tidak bisa digunakan</small><br>' +
+                  '<button class="btn btn-sm btn-danger" style="margin-top:6px" onclick="pilihStasiun(\'' + esc(s.id) + '\')">Lihat alasan</button>'
+                : '<button class="btn btn-sm" style="margin-top:6px" onclick="pilihStasiun(\'' + esc(s.id) + '\')">🧭 Rute ke sini</button>';
             m.bindPopup(
                 '<b>' + esc(s.nama) + '</b><br><small>' + esc(s.alamat) + '</small><br>' +
-                '<small>' + s.tersedia + ' dari ' + s.total + ' charger tersedia</small><br>' +
-                '<button class="btn btn-sm" style="margin-top:6px" onclick="pilihStasiun(\'' + esc(s.id) + '\')">🧭 Rute ke sini</button>'
+                '<small>' + s.tersedia + ' dari ' + s.total + ' charger tersedia</small><br>' + tombol
             );
             stationMarkers[s.id] = m;
         });
@@ -690,30 +905,89 @@
         function drawNearest(list) {
             if (!list.length) { $('nearestList').innerHTML = '<p class="empty-text">Belum ada stasiun dengan koordinat.</p>'; return; }
             $('nearestList').innerHTML = list.map((s, i) => {
+                const down = isDown(s);
                 const jarak = s.jalan != null ? fmtDist(s.jalan) : '~' + fmtDist(s.jarak) + ' (lurus)';
                 const eta = s.durasi != null ? ' · 🚗 ' + fmtDur(s.durasi) : '';
                 const badge = s.tersedia > 0 ? 'green' : 'red';
-                return '<div class="st-item' + (selected && selected.id === s.id ? ' selected' : '') + '" onclick="pilihStasiun(\'' + esc(s.id) + '\')">' +
+                return '<div class="st-item' + (down ? ' down' : '') + (selected && selected.id === s.id ? ' selected' : '') + '" onclick="pilihStasiun(\'' + esc(s.id) + '\')">' +
                     '<div class="st-name">' + (i + 1) + '. ' + esc(s.nama) + '</div>' +
                     '<div class="st-addr">' + esc(s.alamat) + '</div>' +
                     '<div class="st-meta"><span class="panel-count">' + jarak + eta + '</span>' +
-                    '<span class="badge ' + badge + '">' + s.tersedia + '/' + s.total + ' tersedia</span></div></div>';
+                    '<span class="badge ' + badge + '">' + s.tersedia + '/' + s.total + ' tersedia</span></div>' +
+                    (down ? '<div class="st-warn">⛔ Sedang tidak bisa digunakan · klik untuk melihat alasan</div>' : '') +
+                    '</div>';
             }).join('');
         }
+
+        /* ---------- Stasiun tidak tersedia: tampilkan alasan ---------- */
+        const STATUS_LABEL = { perbaikan: 'Sedang maintenance', error: 'Mengalami error', digunakan: 'Sedang digunakan' };
+        const STATUS_BADGE = { perbaikan: 'orange', error: 'red', digunakan: 'blue' };
+        const STATUS_TEXT  = {
+            perbaikan: 'Charger sedang dalam perawatan.',
+            error: 'Charger mengalami gangguan dan menunggu penanganan.',
+            digunakan: 'Charger sedang dipakai pengemudi lain.'
+        };
+        const MT_LABEL = { dijadwalkan: 'Dijadwalkan', proses: 'Dalam proses' };
+
+        function alasanCharger(m) {
+            const label = STATUS_LABEL[m.status] || (m.status ? m.status.charAt(0).toUpperCase() + m.status.slice(1) : 'Tidak tersedia');
+            const warna = STATUS_BADGE[m.status] || '';
+            let detail = STATUS_TEXT[m.status] || 'Charger tidak tersedia saat ini.';
+
+            // Keterangan dari data maintenance yang masih berjalan
+            if (m.jenis || m.keterangan) {
+                detail += '<br><b>Maintenance:</b> ' +
+                    (m.jenis ? esc(m.jenis) : '') +
+                    (m.status_mt ? ' · ' + esc(MT_LABEL[m.status_mt] || m.status_mt) : '') +
+                    (m.tgl ? ' · jadwal ' + esc(m.tgl) : '') +
+                    (m.keterangan ? '<br>' + esc(m.keterangan) : '');
+            } else if (m.status === 'perbaikan') {
+                detail += '<br><i>Belum ada catatan maintenance.</i>';
+            }
+
+            return '<li><div class="ua-head"><strong>' + esc(m.kode) + '</strong>' +
+                   '<span class="badge ' + warna + '">' + esc(label) + '</span></div>' +
+                   '<div class="ua-detail">' + detail + '</div></li>';
+        }
+
+        function tampilkanTidakTersedia(s) {
+            $('uaTitle').textContent = '⛔ ' + s.nama + ' sedang tidak bisa digunakan';
+
+            let html;
+            if (s.total === 0) {
+                html = '<p class="ua-intro">Belum ada charger yang terdaftar di stasiun ini, sehingga rute tidak dapat dipilih.</p>';
+            } else {
+                html = '<p class="ua-intro">Rute tidak dapat dipilih karena tidak ada charger yang tersedia (0 dari ' + s.total +
+                       ' charger). Penyebabnya:</p><ul class="ua-list">' + s.masalah.map(alasanCharger).join('') + '</ul>';
+            }
+            $('uaBody').innerHTML = html;
+            $('uaModal').classList.add('active');
+        }
+
+        function tutupTidakTersedia() { $('uaModal').classList.remove('active'); }
+        $('uaModal').addEventListener('click', e => { if (e.target.id === 'uaModal') tutupTidakTersedia(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') tutupTidakTersedia(); });
 
         /* ---------- Pilih stasiun & ambil rute ---------- */
         function pilihStasiun(id) {
             const s = STATIONS.find(x => x.id === String(id));
             if (!s) return;
-            $('navPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
             map.closePopup();
+
+            // Stasiun tanpa charger tersedia: jangan buat rute, tampilkan alasannya
+            if (isDown(s)) {
+                tampilkanTidakTersedia(s);
+                return;
+            }
+
+            $('navPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
 
             if (!userPos) {            // belum ada lokasi: minta dulu, rute otomatis diambil setelah lokasi ketemu
                 pendingId = s.id;
                 startTracking();
                 return;
             }
-            Object.keys(stationMarkers).forEach(k => stationMarkers[k].setIcon(pinIcon(k === s.id)));
+            STATIONS.forEach(x => stationMarkers[x.id].setIcon(pinIcon(x.id === s.id, isDown(x))));
             selected = s;
             if (navigating) stopNavigation(true);
             fetchRoute(userPos, s, false);
@@ -895,7 +1169,7 @@
             selected = null; route = null;
             if (routeCasing) { map.removeLayer(routeCasing); routeCasing = null; }
             if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
-            Object.keys(stationMarkers).forEach(k => stationMarkers[k].setIcon(pinIcon(false)));
+            STATIONS.forEach(x => stationMarkers[x.id].setIcon(pinIcon(false, isDown(x))));
             $('routeCard').classList.remove('show');
             setStatus(userPos ? 'Rute dibatalkan. Pilih stasiun lain.' : 'Klik "Lokasi Saya" untuk mencari stasiun terdekat.');
             if (userPos) renderNearest();
@@ -922,6 +1196,135 @@
                 card.style.display = (name.includes(keyword) || address.includes(keyword)) ? 'block' : 'none';
             });
         });
+
+        /* =====================================================
+         *  TAMBAHAN: CRUD LOKASI STASIUN (tambah, edit, detail, hapus)
+         * ===================================================== */
+        const CRUD = @json($crudData);
+        const URL_STORE   = @json(route('operator.station.store'));
+        const URL_UPDATE  = @json(route('operator.station.update', ['station' => '__ID__']));
+        const URL_DESTROY = @json(route('operator.station.destroy', ['station' => '__ID__']));
+        const ST_BADGE = { aktif: 'green', tersedia: 'green', maintenance: 'orange', perbaikan: 'orange', nonaktif: '' };
+
+        const findCrud = id => CRUD.find(x => x.id === String(id));
+        function bukaModal(id)  { $(id).classList.add('active'); }
+        function tutupModal(id) { $(id).classList.remove('active'); }
+
+        // Tutup modal CRUD saat klik latar / tekan Escape
+        ['formModal', 'detailModal', 'deleteModal'].forEach(id => {
+            $(id).addEventListener('click', e => { if (e.target.id === id) tutupModal(id); });
+        });
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') ['formModal', 'detailModal', 'deleteModal'].forEach(tutupModal);
+        });
+
+        /* ---------- Tambah / Edit ---------- */
+        function bukaForm(mode, id, oldVals) {
+            const form = $('stationForm');
+            const s = mode === 'edit' ? findCrud(id) : null;
+            if (mode === 'edit' && !s) return;
+
+            // Bersihkan penanda error lama
+            form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
+            form.querySelectorAll('.invalid-feedback').forEach(el => el.remove());
+
+            $('fMode').value = mode;
+            $('fId').value = s ? s.id : '';
+            $('fMethod').disabled = mode !== 'edit';
+            form.action = mode === 'edit' ? URL_UPDATE.replace('__ID__', encodeURIComponent(s.id)) : URL_STORE;
+            $('formTitle').textContent = mode === 'edit' ? '✏️ Edit Lokasi Stasiun' : '➕ Tambah Lokasi Stasiun';
+            $('formSubmit').textContent = mode === 'edit' ? 'Simpan perubahan' : 'Simpan station';
+
+            const v = oldVals || {
+                nama_st:   s ? s.nama   : '',
+                alamat:    s ? s.alamat : '',
+                latitude:  s && s.lat !== null ? s.lat : '',
+                longitude: s && s.lng !== null ? s.lng : '',
+                status:    s ? s.status : 'aktif'
+            };
+            $('nama_st').value   = v.nama_st   ?? '';
+            $('alamat').value    = v.alamat    ?? '';
+            $('latitude').value  = v.latitude  ?? '';
+            $('longitude').value = v.longitude ?? '';
+            $('status').value    = v.status    || 'aktif';
+
+            bukaModal('formModal');
+            setTimeout(() => $('nama_st').focus(), 120);
+        }
+
+        /* ---------- Detail ---------- */
+        function lihatDetail(id) {
+            const s = findCrud(id);
+            if (!s) return;
+            const koordinat = (s.lat !== null && s.lng !== null) ? s.lat + ', ' + s.lng : 'Belum diatur';
+            const warna = ST_BADGE[s.status] || '';
+
+            let html =
+                '<div class="detail-grid">' +
+                    '<div class="detail-item full"><div class="d-label">Nama Stasiun</div><div class="d-value"><strong>' + esc(s.nama) + '</strong></div></div>' +
+                    '<div class="detail-item full"><div class="d-label">Alamat</div><div class="d-value">' + esc(s.alamat) + '</div></div>' +
+                    '<div class="detail-item"><div class="d-label">Koordinat</div><div class="d-value">' + esc(koordinat) + '</div></div>' +
+                    '<div class="detail-item"><div class="d-label">Status</div><div class="d-value"><span class="badge ' + warna + '">' + esc(s.status) + '</span></div></div>' +
+                    '<div class="detail-item"><div class="d-label">Total Charger</div><div class="d-value">' + s.total + ' unit</div></div>' +
+                    '<div class="detail-item"><div class="d-label">Charger Tersedia</div><div class="d-value">' + s.tersedia + ' dari ' + s.total + '</div></div>' +
+                '</div>' +
+                '<div class="table-title">Daftar Charger</div>';
+
+            if (s.chargers.length) {
+                html += '<div class="table-responsive"><table><thead><tr><th>Kode</th><th>Konektor</th><th>Daya</th><th>Tarif / kWh</th><th>Status</th></tr></thead><tbody>' +
+                    s.chargers.map(c => {
+                        const b = { tersedia: 'green', digunakan: 'blue', error: 'red', perbaikan: 'orange' }[c.status] || '';
+                        return '<tr><td><strong>' + esc(c.kode) + '</strong></td><td>' + esc(c.konektor) + '</td><td>' + esc(c.daya) + ' kW</td>' +
+                               '<td>' + esc(c.tarif) + '</td><td><span class="badge ' + b + '">' + esc(c.status) + '</span></td></tr>';
+                    }).join('') + '</tbody></table></div>';
+            } else {
+                html += '<p class="empty-text">Belum ada perangkat charger yang terdaftar di stasiun ini.</p>';
+            }
+
+            $('detailTitle').textContent = '🔎 Detail: ' + s.nama;
+            $('detailBody').innerHTML = html;
+            $('detailEdit').onclick = () => { tutupModal('detailModal'); bukaForm('edit', s.id); };
+            bukaModal('detailModal');
+        }
+
+        /* ---------- Hapus ---------- */
+        function konfirmasiHapus(id) {
+            const s = findCrud(id);
+            if (!s) return;
+            $('deleteTitle').textContent = '🗑 Hapus "' + s.nama + '"?';
+            let html = '<p class="ua-intro">Lokasi stasiun ini akan dihapus. Tindakan ini tidak dapat dibatalkan.</p>';
+            if (s.total > 0) {
+                html += '<div class="del-warn">⚠ Stasiun ini masih memiliki ' + s.total + ' charger terdaftar. ' +
+                        'Pastikan data charger terkait sudah dipindahkan atau diperlakukan sesuai aturan sistem sebelum menghapus.</div>';
+            }
+            $('deleteBody').innerHTML = html;
+            $('deleteForm').action = URL_DESTROY.replace('__ID__', encodeURIComponent(s.id));
+            bukaModal('deleteModal');
+        }
+
+        /* ---------- Buka kembali form jika validasi server gagal ---------- */
+        @if($errors->any() && old('_mode'))
+            bukaForm(@json(old('_mode')), @json(old('_id')), {
+                nama_st:   @json(old('nama_st')),
+                alamat:    @json(old('alamat')),
+                latitude:  @json(old('latitude')),
+                longitude: @json(old('longitude')),
+                status:    @json(old('status', 'aktif'))
+            });
+            // Tandai field yang bermasalah
+            @foreach(['nama_st', 'alamat', 'latitude', 'longitude', 'status'] as $f)
+                @error($f)
+                    (function () {
+                        const el = $(@json($f));
+                        el.classList.add('is-invalid');
+                        const d = document.createElement('div');
+                        d.className = 'invalid-feedback';
+                        d.textContent = @json($message);
+                        el.insertAdjacentElement('afterend', d);
+                    })();
+                @enderror
+            @endforeach
+        @endif
     </script>
 </body>
 </html>

@@ -1,15 +1,13 @@
 <?php
-
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 
 class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-   
     public function run(): void
     {
         $this->call([
@@ -20,6 +18,10 @@ class DatabaseSeeder extends Seeder
             TipeKonektorSeeder::class,
             ChargingStationSeeder::class,
             HakAksesSeeder::class,
+            PengemudiSeeder::class,
+            DataStasiunSeeder::class,
+            ChargerSeeder::class,
+            TarifSeeder::class,
         ]);
     }
 }

@@ -11,11 +11,19 @@ use Illuminate\View\View;
 class OperatorController extends Controller
 {
     /**
-     * Operator milik user yang sedang login (sesi Auth::login).
+     * Operator milik user yang sedang login.
+     * Skema: user.id_user -> operator.id_user
+     * Mendukung sesi Auth::login dan login manual (session id_user / user_id).
      */
     private function operatorLogin(): Operator
     {
-        $op = Operator::where('id_user', auth()->user()->id_user)->first();
+        $userId = auth()->check()
+            ? auth()->user()->id_user
+            : (session('id_user') ?? session('user_id'));
+
+        abort_unless($userId, 403, 'Silakan login.');
+
+        $op = Operator::where('id_user', $userId)->first();
 
         abort_unless($op, 403, 'Akun ini belum terdaftar sebagai operator.');
 
@@ -26,10 +34,18 @@ class OperatorController extends Controller
     {
         $op = $this->operatorLogin();
 
+        // Tabel user hanya punya kolom `identifier` (tidak ada email), jadi identifier
+        // inilah yang ditampilkan sebagai akun login operator.
+        $identifier = DB::table('user')
+            ->where('id_user', $op->id_user)
+            ->value('identifier');
+
         $operator = [
             'id_operator' => $op->id_operator,
             'nama'        => $op->nama_operator ?: 'Operator',
             'no_hp'       => $op->no_hp,
+            'email'       => $identifier,
+            'created_at'  => $op->created_at ? $op->created_at->toIso8601String() : null,
         ];
 
         // ===== Stasiun (semua operator berbagi data) =====
@@ -80,6 +96,7 @@ class OperatorController extends Controller
                 'tarifs.id',
                 'tarifs.harga_per_kWh',
                 'tarifs.berlaku_mulai',
+                'charger.kd_charger',
                 'charging_station.nama_st'
             )
             ->orderBy('tarifs.id')
@@ -89,6 +106,7 @@ class OperatorController extends Controller
                 'harga_per_kWh' => $t->harga_per_kWh,
                 'berlaku_mulai' => $t->berlaku_mulai,
                 'charger'       => [
+                    'kd_charger'       => $t->kd_charger,
                     'charging_station' => ['nama_st' => $t->nama_st],
                 ],
             ])->values();
@@ -146,9 +164,12 @@ class OperatorController extends Controller
 
     public function lokasiStasiun(): View
     {
-        $this->operatorLogin();
+        $op = $this->operatorLogin();
 
-        $chargingStations = ChargingStation::with(['chargers.konektor', 'chargers.tarifs'])
+        // Hanya stasiun milik operator yang login (konsisten dengan checkOwner
+        // di ChargingStationController untuk edit/hapus)
+        $chargingStations = ChargingStation::where('id_operator', $op->id_operator)
+            ->with(['chargers.konektor', 'chargers.tarifs', 'chargers.perbaikan'])
             ->orderBy('id_station')
             ->get();
 

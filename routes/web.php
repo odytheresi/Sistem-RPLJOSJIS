@@ -74,15 +74,16 @@ Route::middleware(['auth', 'cekrole:operator'])
         Route::resource('charger', ChargerController::class);
 
         // Charging station (CRUD khusus operator)
+        // -> operator.station.store | update | destroy dipakai modal di halaman lokasi_stasiun
         Route::resource('station', ChargingStationController::class);
 
         // Keluhan: daftar, detail, dan ubah status
         Route::patch('keluhan/{keluhan}/status', [KeluhanController::class, 'updateStatus'])
             ->name('keluhan.updateStatus');
-       Route::patch('keluhan/{keluhan}/balas', [KeluhanController::class, 'balas'])
+        Route::patch('keluhan/{keluhan}/balas', [KeluhanController::class, 'balas'])
             ->name('keluhan.balas');
         Route::resource('keluhan', KeluhanController::class)->only(['index', 'show']);
-        
+
         // Maintenance (controller/model memakai nama "perbaikan")
         Route::resource('maintenance', PerbaikanController::class)
             ->parameters(['maintenance' => 'perbaikan'])
