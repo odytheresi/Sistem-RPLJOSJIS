@@ -30,17 +30,40 @@ class AdminController extends Controller
 
     // ---------- Dashboard ----------
     public function ringkasan(): JsonResponse
-{
-    return response()->json([
-        'total_user'         => User::count(),
-        'user_aktif'         => User::where('status', 'aktif')->count(),
-        'total_role'         => Role::count(),
-        'aktivitas_hari_ini' => Audit_Log::whereDate('waktu', today())->count(),
-        'user_per_role'      => Role::withCount('users')->get()
-            ->map(fn ($r) => ['role' => $r->nma_role, 'total' => $r->users_count]),
-        'log_terbaru'        => Audit_Log::with('user')->latest('waktu')->limit(5)->get(),
-    ]);
-}
+    {
+        $sesiHariIni = Schema::hasTable('sesi_charger')
+            ? DB::table('sesi_charger')->whereDate('wkt_mulai', today())->count()
+            : 0;
+
+        $pendapatanBulanIni = 0;
+        if (Schema::hasTable('sesi_charger') && Schema::hasTable('transaksi')) {
+            $pendapatanBulanIni = (float) DB::table('sesi_charger as s')
+                ->join('transaksi as t', 't.id_sesi', '=', 's.id_sesi')
+                ->where('s.status', 'selesai')
+                ->where('t.status_byr', 'berhasil')
+                ->whereBetween('s.wkt_mulai', [now()->startOfMonth(), now()->endOfMonth()])
+                ->sum('s.total_bayar');
+        }
+
+        $menungguPerbaikan = Schema::hasTable('perbaikan')
+            ? DB::table('perbaikan')->whereIn('status', ['dijadwalkan', 'proses'])->count()
+            : 0;
+
+        return response()->json([
+            'total_user'         => User::count(),
+            'user_aktif'         => User::where('status', 'aktif')->count(),
+            'total_role'         => Role::count(),
+            'aktivitas_hari_ini' => Audit_Log::whereDate('waktu', today())->count(),
+            'user_per_role'      => Role::withCount('users')->get()
+                ->map(fn ($r) => ['role' => $r->nma_role, 'total' => $r->users_count]),
+            'log_terbaru'        => Audit_Log::with('user')->latest('waktu')->limit(5)->get(),
+
+            // Ringkasan operasional (data dari pengemudi dan operator)
+            'sesi_hari_ini'        => $sesiHariIni,
+            'pendapatan_bulan_ini' => $pendapatanBulanIni,
+            'gangguan_aktif'       => $menungguPerbaikan,
+        ]);
+    }
 
     // ---------- Manajemen user ----------
     public function user(): JsonResponse
@@ -99,53 +122,57 @@ class AdminController extends Controller
             $awal  = Carbon::parse($dari)->startOfDay();
             $akhir = Carbon::parse($sampai)->endOfDay();
 
-            // ===== 1. Sesi charging per bulan (tunggu tabel dari pengemudi) =====
+            // ===== 1. Sesi charging per bulan (data dari pengemudi) =====
             $sesiPerBulan = collect();
-            if (Schema::hasTable('sesi_charging')) {
-                $sesiPerBulan = DB::table('sesi_charging')
-                    ->whereBetween('waktu_mulai', [$awal, $akhir])
+            if (Schema::hasTable('sesi_charger')) {
+                $sesiPerBulan = DB::table('sesi_charger')
+                    ->where('status', 'selesai')
+                    ->whereBetween('wkt_mulai', [$awal, $akhir])
                     ->select(
-                        DB::raw("DATE_FORMAT(waktu_mulai, '%Y-%m') as bulan"),
+                        DB::raw("DATE_FORMAT(wkt_mulai, '%Y-%m') as bulan"),
                         DB::raw('COUNT(*) as jumlah_sesi'),
-                        DB::raw('COALESCE(SUM(energi_kwh), 0) as total_kwh')
+                        DB::raw('COALESCE(SUM(energi_pakai), 0) as total_kwh')
                     )
                     ->groupBy('bulan')->orderBy('bulan')->get();
             }
 
-            // ===== 2. Pendapatan per stasiun (tunggu tabel dari pengemudi) =====
+            // ===== 2. Pendapatan per stasiun (data dari pengemudi) =====
             $pendapatan = collect();
-            if (Schema::hasTable('transaksi') && Schema::hasTable('sesi_charging')) {
-                $pendapatan = DB::table('transaksi as t')
-                    ->join('sesi_charging as s', 's.id_sesi', '=', 't.id_sesi')
+            if (Schema::hasTable('transaksi') && Schema::hasTable('sesi_charger')) {
+                $pendapatan = DB::table('sesi_charger as s')
+                    ->join('transaksi as t', 't.id_sesi', '=', 's.id_sesi')
                     ->join('charger as c', 'c.id_charger', '=', 's.id_charger')
-                    ->join('charging_station as st', 'st.id_stasiun', '=', 'c.id_stasiun')
-                    ->where('t.status', 'berhasil')
-                    ->whereBetween('t.waktu_bayar', [$awal, $akhir])
+                    ->join('charging_station as st', 'st.id_station', '=', 'c.id_station')
+                    ->where('s.status', 'selesai')
+                    ->where('t.status_byr', 'berhasil')
+                    ->whereBetween('s.wkt_mulai', [$awal, $akhir])
                     ->select(
-                        'st.nama_stasiun as stasiun',
-                        DB::raw('COUNT(t.id_transaksi) as jumlah_transaksi'),
-                        DB::raw('SUM(t.jumlah) as total_pendapatan')
+                        'st.nama_st as stasiun',
+                        DB::raw('COUNT(s.id_sesi) as jumlah_transaksi'),
+                        DB::raw('SUM(s.total_bayar) as total_pendapatan')
                     )
-                    ->groupBy('st.id_stasiun', 'st.nama_stasiun')
+                    ->groupBy('st.id_station', 'st.nama_st')
                     ->orderByDesc('total_pendapatan')->get();
             }
 
-            // ===== 3. Riwayat kerusakan charger (bisa jalan sekarang) =====
+            // ===== 3. Riwayat kerusakan charger (data dari operator: menu Maintenance) =====
             $kerusakan = collect();
-            if (Schema::hasTable('gangguan')) {
-                $kerusakan = DB::table('gangguan as g')
-                    ->join('charger as c', 'c.id_charger', '=', 'g.id_charger')
-                    ->join('charging_station as st', 'st.id_stasiun', '=', 'c.id_stasiun')
-                    ->whereBetween('g.waktu_lapor', [$awal, $akhir])
+            if (Schema::hasTable('perbaikan')) {
+                $kerusakan = DB::table('perbaikan as p')
+                    ->join('charger as c', 'c.id_charger', '=', 'p.id_charger')
+                    ->join('charging_station as st', 'st.id_station', '=', 'c.id_station')
+                    ->whereRaw('COALESCE(p.created_at, p.tgl_jadwal) BETWEEN ? AND ?', [$awal, $akhir])
                     ->select(
-                        'st.nama_stasiun as stasiun',
-                        'c.kode_charger as charger',
-                        'g.deskripsi', 'g.waktu_lapor', 'g.waktu_selesai', 'g.status',
-                        DB::raw('TIMESTAMPDIFF(HOUR, g.waktu_lapor, COALESCE(g.waktu_selesai, NOW())) as durasi_jam')
+                        'st.nama_st as stasiun',
+                        'c.kd_charger as charger',
+                        DB::raw("TRIM(CONCAT_WS(': ', p.jenis_maintenance, p.keterangan)) as deskripsi"),
+                        DB::raw('COALESCE(p.created_at, p.tgl_jadwal) as waktu_lapor'),
+                        'p.tgl_selesai as waktu_selesai',
+                        'p.status',
+                        DB::raw('TIMESTAMPDIFF(HOUR, COALESCE(p.created_at, p.tgl_jadwal), COALESCE(p.tgl_selesai, NOW())) as durasi_jam')
                     )
-                    ->orderByDesc('g.waktu_lapor')->get();
-            }
-
+                    ->orderByDesc('waktu_lapor')->get();
+            }   
             // ===== 4. Aktivitas sistem (laporan lama kamu) =====
             $log = fn () => Audit_Log::whereBetween('waktu', [$awal, $akhir]);
 
