@@ -93,7 +93,7 @@
                             </div>
                             <div class="notif-teks">{{ $item->isi }}</div>
                             <div class="notif-foot">
-                                <span>{{ $item->waktu?->format('d M Y, H:i') }}</span>
+                                <span>{{ $item->waktu ? \Carbon\Carbon::parse($item->waktu)->timezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB' : '-' }}</span>
                                 <span class="go">Lihat ›</span>
                             </div>
                         </div>

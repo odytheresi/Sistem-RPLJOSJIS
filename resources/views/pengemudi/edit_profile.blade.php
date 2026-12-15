@@ -35,19 +35,24 @@
                     <div class="field">
                         <label for="nma_user">Nama Pengemudi</label>
                         <input type="text" id="nma_user" name="nma_user"
-                               value="{{ old('nma_user', $pengemudi->nma_user) }}" required>
+                               value="{{ old('nma_user', $pengemudi->nama_pengemudi) }}" required>
                     </div>
 
                     <div class="field">
                         <label for="email">Email</label>
                         <input type="email" id="email" name="email"
-                               value="{{ old('email', $pengemudi->email) }}" required>
+                               value="{{ old('email', $user->identifier) }}" required>
                     </div>
 
                     <div class="field">
                         <label for="no_hp">Nomor HP</label>
-                        <input type="text" id="no_hp" name="no_hp"
-                               value="{{ old('no_hp', $pengemudi->no_hp) }}" required>
+                        <input type="tel" id="no_hp" name="no_hp"
+                               value="{{ old('no_hp', $pengemudi->no_hp) }}"
+                               minlength="10" maxlength="15"
+                               pattern="^(\+62|62|0)8[1-9][0-9]{6,10}$"
+                               placeholder="Contoh: 081234567890"
+                               oninput="this.value = this.value.replace(/[^0-9+]/g, '')"
+                               required>
                     </div>
 
                     <div class="info">Kosongkan password jika kamu tidak ingin mengganti password.</div>

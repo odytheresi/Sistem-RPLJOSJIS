@@ -137,7 +137,7 @@
                             <div class="trx-nominal">-Rp{{ number_format($item->total_bayar ?? 0, 0, ',', '.') }}</div>
                         </div>
                         <div class="trx-foot">
-                            <span>{{ \Carbon\Carbon::parse($item->wkt_mulai)->format('d M Y, H:i') }}</span>
+                            <span>{{ \Carbon\Carbon::parse($item->wkt_mulai)->timezone('Asia/Jakarta')->format('d M Y, H:i') }} WIB</span>
                             @if ($item->status_byr == 'menunggu' && $item->id_transaksi)
                                 <span class="belum">Belum dibayar</span>
                             @else
@@ -151,7 +151,7 @@
                         <div class="sheet-isi">
                             <button type="button" class="sheet-tutup" onclick="tutupSheet(this.closest('.sheet'))" aria-label="Tutup">&times;</button>
                             <h3>Sesi Charging #{{ $item->id_sesi }}</h3>
-                            <div class="sheet-tgl">📅 {{ \Carbon\Carbon::parse($item->wkt_mulai)->format('d M Y, H:i') }}</div>
+                            <div class="sheet-tgl">📅 {{ \Carbon\Carbon::parse($item->wkt_mulai)->timezone('Asia/Jakarta')->format('d M Y, H:i') }} WIB</div>
                             <span class="status {{ $item->status }}">{{ ucfirst($item->status) }}</span>
 
                             <div class="sheet-total">
@@ -206,7 +206,7 @@
                         <div>
                             <h3 class="sesi-title">Keluhan #{{ $item->id_keluhan }}</h3>
                             <div class="keluhan-tanggal">
-                                📅 {{ $tglKirim ? \Carbon\Carbon::parse($tglKirim)->format('d M Y, H:i') : '-' }}
+                                📅 {{ $tglKirim ? \Carbon\Carbon::parse($tglKirim)->timezone('Asia/Jakarta')->format('d M Y, H:i') . ' WIB' : '-' }}
                             </div>
                         </div>
                         <span class="status {{ $statusK }}">{{ ucfirst($statusK) }}</span>
@@ -217,7 +217,7 @@
                         <div style="margin-top:8px; white-space:pre-line;">{{ $balasan ?: 'Belum ada tanggapan dari Operator.' }}</div>
                         @if ($balasan && $tglBalas)
                             <div style="margin-top:6px;font-size:11px;color:var(--muted);">
-                                Dibalas {{ \Carbon\Carbon::parse($tglBalas)->format('d M Y, H:i') }}
+                                Dibalas {{ \Carbon\Carbon::parse($tglBalas)->timezone('Asia/Jakarta')->format('d M Y, H:i') }} WIB
                             </div>
                         @endif
                     </div>
@@ -249,7 +249,6 @@
         tombol.classList.add('active');
     }
 
-    // Buka tab keluhan kalau URL berakhiran #keluhan (dari notifikasi balasan)
     if (location.hash === '#keluhan') {
         var tombolKeluhan = document.querySelectorAll('.tab-btn')[1];
         if (tombolKeluhan) bukaTab('keluhan', tombolKeluhan);

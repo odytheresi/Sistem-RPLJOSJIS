@@ -42,7 +42,32 @@ class KeluhanController extends Controller
             'status' => ['required', 'in:menunggu,diproses,selesai,ditolak'],
         ]);
 
-        $keluhan->update(['status' => $validated['status']]);
+        DB::transaction(function () use ($keluhan, $validated) {
+            $statusBaru = $validated['status'];
+            $keluhan->update(['status' => $statusBaru]);
+
+            $idUser = DB::table('pengemudi')
+                ->where('id_pengemudi', $keluhan->id_pengemudi)
+                ->value('id_user');
+
+            if ($idUser) {
+                $labelStatus = match ($statusBaru) {
+                    'diproses' => 'sedang diproses oleh Operator',
+                    'selesai'  => 'telah selesai diproses oleh Operator',
+                    'ditolak'  => 'ditolak oleh Operator',
+                    default    => 'menunggu antrean Operator',
+                };
+
+                Notifikasi::create([
+                    'id_user'     => $idUser,
+                    'jenis'       => 'keluhan',
+                    'judul'       => 'Status Keluhan #' . $keluhan->id_keluhan,
+                    'isi'         => 'Keluhan #' . $keluhan->id_keluhan . ' ' . $labelStatus . '.',
+                    'status_baca' => false,
+                    'waktu'       => now('Asia/Jakarta'),
+                ]);
+            }
+        });
 
         return back()->with('success', 'Status keluhan berhasil diperbarui.');
     }
@@ -57,25 +82,24 @@ class KeluhanController extends Controller
 
         DB::transaction(function () use ($keluhan, $data) {
             $keluhan->balasan = $data['balasan'];
-            $keluhan->dibalas_at = now();
+            $keluhan->dibalas_at = now('Asia/Jakarta');
             if ($keluhan->status === 'menunggu') {
                 $keluhan->status = 'diproses';
             }
             $keluhan->save();
 
-            // Beri tahu pengemudi lewat notifikasi yang sudah ada
             $idUser = DB::table('pengemudi')
                 ->where('id_pengemudi', $keluhan->id_pengemudi)
                 ->value('id_user');
 
             if ($idUser) {
                 Notifikasi::create([
-                    'id_user' => $idUser,
-                    'jenis' => 'keluhan',
-                    'judul' => 'Keluhan Anda Dibalas',
-                    'isi' => 'Operator membalas keluhan #'.$keluhan->id_keluhan.'. Buka halaman Keluhan untuk melihat balasan.',
+                    'id_user'     => $idUser,
+                    'jenis'       => 'keluhan',
+                    'judul'       => 'Keluhan #' . $keluhan->id_keluhan . ' (' . ucfirst($keluhan->status) . ')',
+                    'isi'         => 'Operator membalas keluhan #' . $keluhan->id_keluhan . ' (status: ' . $keluhan->status . '). Buka halaman Riwayat untuk melihat balasan.',
                     'status_baca' => false,
-                    'waktu' => now(),
+                    'waktu'       => now('Asia/Jakarta'),
                 ]);
             }
         });
@@ -96,7 +120,6 @@ class KeluhanController extends Controller
         }
 
         DB::transaction(function () use ($keluhan) {
-            // Pertahankan riwayat perbaikan, lepaskan tautannya ke keluhan.
             DB::table('perbaikan')
                 ->where('id_keluhan', $keluhan->id_keluhan)
                 ->update(['id_keluhan' => null]);

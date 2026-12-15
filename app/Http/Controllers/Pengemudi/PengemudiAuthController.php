@@ -12,16 +12,22 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-/**
- * Daftar, profil, dan logout pengemudi.
- *
- * LOGIN tidak ada di sini: POST /pengemudi/login diarahkan ke AuthController::login
- * milik main, supaya lockout, audit log, dan cek status akun sama dengan admin/operator.
- *
- * Identifier pengemudi = email (huruf kecil, maksimal 50 karakter sesuai kolom user.identifier).
- */
 class PengemudiAuthController extends Controller
 {
+    private const ATURAN_NO_HP = [
+        'string',
+        'min:10',
+        'max:15',
+        'regex:/^(\+62|62|0)8[1-9][0-9]{6,10}$/',
+    ];
+
+    private const PESAN_NO_HP = [
+        'no_hp.required' => 'Nomor HP wajib diisi.',
+        'no_hp.min'      => 'Nomor HP minimal 10 digit.',
+        'no_hp.max'      => 'Nomor HP maksimal 15 digit.',
+        'no_hp.regex'    => 'Format Nomor HP tidak valid (gunakan awalan 08 atau 628, 10–14 digit).',
+    ];
+
     public function showLogin()
     {
         return view('pengemudi.login');
@@ -32,7 +38,6 @@ class PengemudiAuthController extends Controller
         return view('pengemudi.register');
     }
 
-    // ======================= DAFTAR =======================
     public function register(Request $request)
     {
         $this->samakanNamaInput($request);
@@ -42,20 +47,20 @@ class PengemudiAuthController extends Controller
             $aturanPassword[] = 'confirmed';
         }
 
-        $data = $request->validate([
+        $data = $request->validate(array_merge([
             'nama_pengemudi' => 'required|string|max:100',
             'identifier'     => 'required|email|max:50|unique:user,identifier',
-            'no_hp'          => 'nullable|string|max:20',
+            'no_hp'          => array_merge(['nullable'], self::ATURAN_NO_HP),
             'no_sim'         => 'nullable|string|max:30',
             'password'       => $aturanPassword,
-        ], [
-            'identifier.unique'    => 'Email sudah terdaftar.',
-            'identifier.email'     => 'Format email tidak valid.',
-            'identifier.max'       => 'Email maksimal 50 karakter.',
-            'password.min'         => 'Password minimal 6 karakter.',
-            'password.confirmed'   => 'Konfirmasi password tidak cocok.',
+        ]), array_merge([
+            'identifier.unique'       => 'Email sudah terdaftar.',
+            'identifier.email'        => 'Format email tidak valid.',
+            'identifier.max'          => 'Email maksimal 50 karakter.',
+            'password.min'            => 'Password minimal 6 karakter.',
+            'password.confirmed'      => 'Konfirmasi password tidak cocok.',
             'nama_pengemudi.required' => 'Nama wajib diisi.',
-        ]);
+        ], self::PESAN_NO_HP));
 
         $role = Role::where('nma_role', 'pengemudi')->first();
 
@@ -65,16 +70,15 @@ class PengemudiAuthController extends Controller
                 ->withInput();
         }
 
-        // Dua tabel diisi dalam satu transaksi: kalau salah satu gagal, keduanya dibatalkan.
         DB::transaction(function () use ($data, $role) {
             $user = new User();
             $user->forceFill([
                 'id_role'      => $role->id_role,
                 'identifier'   => $data['identifier'],
-                'password'     => $data['password'], // di-hash otomatis oleh cast 'hashed' di model User
+                'password'     => $data['password'],
                 'status'       => 'aktif',
                 'failed_login' => 0,
-                'created_at'   => now(),
+                'created_at'   => now('Asia/Jakarta'),
             ])->save();
 
             Pengemudi::create([
@@ -90,7 +94,6 @@ class PengemudiAuthController extends Controller
             ->with('success', 'Registrasi berhasil. Silakan login.');
     }
 
-    // ======================= PROFIL =======================
     public function profile()
     {
         $user      = Auth::user();
@@ -114,19 +117,19 @@ class PengemudiAuthController extends Controller
         $user      = Auth::user();
         $pengemudi = $this->pengemudiLogin();
 
-        $data = $request->validate([
+        $data = $request->validate(array_merge([
             'nama_pengemudi' => 'required|string|max:100',
             'identifier'     => [
                 'sometimes', 'required', 'email', 'max:50',
                 Rule::unique('user', 'identifier')->ignore($user->id_user, 'id_user'),
             ],
-            'no_hp'    => 'nullable|string|max:20',
+            'no_hp'    => array_merge(['required'], self::ATURAN_NO_HP),
             'no_sim'   => 'nullable|string|max:30',
             'password' => 'nullable|string|min:6',
-        ], [
+        ]), array_merge([
             'identifier.unique' => 'Email sudah dipakai akun lain.',
             'password.min'      => 'Password minimal 6 karakter.',
-        ]);
+        ], self::PESAN_NO_HP));
 
         DB::transaction(function () use ($user, $pengemudi, $data) {
             if (isset($data['identifier'])) {
@@ -134,14 +137,14 @@ class PengemudiAuthController extends Controller
             }
 
             if (! empty($data['password'])) {
-                $user->password = $data['password']; // di-hash otomatis oleh cast
+                $user->password = $data['password'];
             }
 
             $user->save();
 
             $pengemudi->update([
                 'nama_pengemudi' => $data['nama_pengemudi'],
-                'no_hp'          => $data['no_hp'] ?? null,
+                'no_hp'          => $data['no_hp'],
                 'no_sim'         => array_key_exists('no_sim', $data) ? $data['no_sim'] : $pengemudi->no_sim,
             ]);
         });
@@ -151,7 +154,6 @@ class PengemudiAuthController extends Controller
             ->with('success', 'Profil berhasil diperbarui.');
     }
 
-    // ======================= LOGOUT =======================
     public function logout(Request $request)
     {
         $user = Auth::user();
@@ -168,7 +170,6 @@ class PengemudiAuthController extends Controller
         return redirect()->route('login');
     }
 
-    // ======================= BANTUAN =======================
     private function pengemudiLogin(): Pengemudi
     {
         $pengemudi = Auth::user()?->pengemudi;
@@ -178,10 +179,6 @@ class PengemudiAuthController extends Controller
         return $pengemudi;
     }
 
-    /**
-     * Menerima nama input lama dari form teman (email, nma_user, pass, pass_confirmation)
-     * sambil menunggu view diganti ke nama baru. Hapus method ini kalau view sudah diubah.
-     */
     private function samakanNamaInput(Request $request): void
     {
         $peta = [
