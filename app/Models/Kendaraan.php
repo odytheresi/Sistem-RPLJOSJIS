@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Kendaraan extends Model
 {
@@ -34,5 +35,10 @@ class Kendaraan extends Model
             'id_kendaraan',
             'id_konektor'
         );
+    }
+       
+    public function sesiCharger(): HasMany
+    {
+        return $this->hasMany(SesiCharger::class, 'id_kendaraan', 'id_kendaraan');
     }
 }

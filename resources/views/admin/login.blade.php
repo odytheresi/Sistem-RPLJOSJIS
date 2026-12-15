@@ -209,6 +209,17 @@
         </div>
     @endif
 
+    @if (request()->query('sesi') === 'berakhir')
+        <div class="alert alert-error" role="alert">
+            <i class="bi bi-exclamation-circle-fill"></i>
+            <span>Sesi berakhir karena tidak aktif. Silakan login kembali.</span>
+        </div>
+    @elseif ($errors->any())
+        <div class="alert alert-error" role="alert">
+            <i class="bi bi-exclamation-circle-fill"></i><span>{{ $errors->first() }}</span>
+        </div>
+    @endif
+
     <div id="errorMessage" class="alert alert-error hidden" role="alert">
         <i class="bi bi-exclamation-circle-fill"></i><span id="errorText"></span>
     </div>

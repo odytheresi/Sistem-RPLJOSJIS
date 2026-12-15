@@ -5,20 +5,23 @@ use App\Http\Controllers\ChargerController;
 use App\Http\Controllers\ChargingStationController;
 use App\Http\Controllers\KeluhanController;
 use App\Http\Controllers\OperatorController;
-use App\Http\Controllers\PerbaikanController;
-use App\Http\Controllers\TarifController;
-use Illuminate\Support\Facades\Route;
-
+use App\Http\Controllers\Pengemudi\ChargingController;
+use App\Http\Controllers\Pengemudi\KeluhanController as PengemudiKeluhanController;
+use App\Http\Controllers\Pengemudi\KendaraanController;
 // Controller pengemudi.
 // KeluhanController pengemudi diberi alias karena namanya sama dengan KeluhanController operator di atas.
-use App\Http\Controllers\Pengemudi\PengemudiAuthController;
-use App\Http\Controllers\Pengemudi\KendaraanController;
-use App\Http\Controllers\Pengemudi\ChargingController;
+use App\Http\Controllers\Pengemudi\NotifikasiController;
 use App\Http\Controllers\Pengemudi\PembayaranController;
+use App\Http\Controllers\Pengemudi\PengemudiAuthController;
 use App\Http\Controllers\Pengemudi\RiwayatController;
 use App\Http\Controllers\Pengemudi\StationController;
-use App\Http\Controllers\Pengemudi\NotifikasiController;
-use App\Http\Controllers\Pengemudi\KeluhanController as PengemudiKeluhanController;
+use App\Http\Controllers\PerbaikanController;
+use App\Http\Controllers\TarifController;
+use App\Models\Notifikasi;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 
 // Halaman awal: arahkan ke login
 Route::get('/', function () {
@@ -33,15 +36,15 @@ Route::redirect('/admin/login', '/login');
 
 // Menghapus session web admin. Dipanggil admin.js saat logout atau sesi habis.
 // Harus di luar grup 'auth' supaya tetap bisa diakses walau token API sudah hilang.
-Route::get('/admin/keluar', function (\Illuminate\Http\Request $request) {
-    \Illuminate\Support\Facades\Auth::logout();
+Route::get('/admin/keluar', function (Request $request) {
+    Auth::logout();
     $request->session()->invalidate();
     $request->session()->regenerateToken();
 
     return redirect('/login');
 })->name('admin.keluar');
 
-Route::middleware(['auth', 'cekrole:admin'])->group(function () {
+Route::middleware(['auth', 'sesi.aktif', 'cekrole:admin'])->group(function () {
     Route::view('/admin/dashboard', 'admin.dashboard');
     Route::view('/admin/user', 'admin.user');
     Route::view('/admin/laporan', 'admin.laporan');
@@ -54,7 +57,7 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // ===================== OPERATOR (wajib login + role operator) =====================
-Route::middleware(['auth', 'cekrole:operator'])
+Route::middleware(['auth', 'sesi.aktif', 'cekrole:operator'])
     ->prefix('operator')
     ->name('operator.')
     ->group(function () {
@@ -77,7 +80,9 @@ Route::middleware(['auth', 'cekrole:operator'])
         // -> operator.station.store | update | destroy dipakai modal di halaman lokasi_stasiun
         Route::resource('station', ChargingStationController::class);
 
-        // Keluhan: daftar, detail, dan ubah status
+        // Keluhan: daftar, detail, ubah status, balas, dan hapus
+        Route::delete('keluhan/{keluhan}', [KeluhanController::class, 'destroy'])
+            ->name('keluhan.destroy');
         Route::patch('keluhan/{keluhan}/status', [KeluhanController::class, 'updateStatus'])
             ->name('keluhan.updateStatus');
         Route::patch('keluhan/{keluhan}/balas', [KeluhanController::class, 'balas'])
@@ -101,16 +106,16 @@ Route::post('/pengemudi/register', [PengemudiAuthController::class, 'register'])
     ->name('pengemudi.register.process');
 
 // Semua fitur pengemudi (wajib login + role pengemudi)
-Route::middleware(['auth', 'cekrole:pengemudi'])
+Route::middleware(['auth', 'sesi.aktif', 'cekrole:pengemudi'])
     ->prefix('pengemudi')
     ->name('pengemudi.')
     ->group(function () {
 
         // Dashboard
         Route::get('/dashboard', function () {
-            $userId = \Illuminate\Support\Facades\Auth::id();
+            $userId = Auth::id();
 
-            $aktivitasTerakhir = \Illuminate\Support\Facades\DB::table('sesi_charger as s')
+            $aktivitasTerakhir = DB::table('sesi_charger as s')
                 ->leftJoin('kendaraan as k', 's.id_kendaraan', '=', 'k.id_kendaraan')
                 ->leftJoin('charger as c', 's.id_charger', '=', 'c.id_charger')
                 ->leftJoin('charging_station as st', 'c.id_station', '=', 'st.id_station')
@@ -128,7 +133,7 @@ Route::middleware(['auth', 'cekrole:pengemudi'])
                 ->orderByDesc('s.wkt_mulai')
                 ->first();
 
-            $jumlahNotifikasi = \App\Models\Notifikasi::where('id_user', $userId)
+            $jumlahNotifikasi = Notifikasi::where('id_user', $userId)
                 ->where('status_baca', false)
                 ->count();
 

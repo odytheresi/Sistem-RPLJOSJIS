@@ -17,7 +17,7 @@ class KeluhanController extends Controller
     {
         $op = $this->currentOperator();
 
-        $keluhan = Keluhan::with('station')
+        $keluhan = Keluhan::with(['station', 'perbaikan'])
             ->whereHas('station', fn ($q) => $q->where('id_operator', $op->id_operator))
             ->latest()
             ->get();
@@ -70,17 +70,42 @@ class KeluhanController extends Controller
 
             if ($idUser) {
                 Notifikasi::create([
-                    'id_user'     => $idUser,
-                    'jenis'       => 'keluhan',
-                    'judul'       => 'Keluhan Anda Dibalas',
-                    'isi'         => 'Operator membalas keluhan #' . $keluhan->id_keluhan . '. Buka halaman Keluhan untuk melihat balasan.',
+                    'id_user' => $idUser,
+                    'jenis' => 'keluhan',
+                    'judul' => 'Keluhan Anda Dibalas',
+                    'isi' => 'Operator membalas keluhan #'.$keluhan->id_keluhan.'. Buka halaman Keluhan untuk melihat balasan.',
                     'status_baca' => false,
-                    'waktu'       => now(),
+                    'waktu' => now(),
                 ]);
             }
         });
 
         return back()->with('success', 'Balasan berhasil dikirim.');
+    }
+
+    public function destroy(Keluhan $keluhan): RedirectResponse
+    {
+        $this->checkOwner($keluhan, $this->currentOperator());
+
+        if (! in_array($keluhan->status, ['selesai', 'ditolak'], true)) {
+            return back()->with('error', 'Keluhan yang masih menunggu atau diproses tidak dapat dihapus. Ubah statusnya menjadi selesai atau ditolak terlebih dahulu.');
+        }
+
+        if ($keluhan->perbaikan()->whereIn('status', ['dijadwalkan', 'proses'])->exists()) {
+            return back()->with('error', 'Keluhan masih memiliki maintenance yang dijadwalkan atau sedang diproses sehingga belum dapat dihapus.');
+        }
+
+        DB::transaction(function () use ($keluhan) {
+            // Pertahankan riwayat perbaikan, lepaskan tautannya ke keluhan.
+            DB::table('perbaikan')
+                ->where('id_keluhan', $keluhan->id_keluhan)
+                ->update(['id_keluhan' => null]);
+
+            $keluhan->delete();
+        });
+
+        return redirect()->route('operator.keluhan.index')
+            ->with('success', 'Keluhan berhasil dihapus.');
     }
 
     private function checkOwner(Keluhan $keluhan, Operator $op): void

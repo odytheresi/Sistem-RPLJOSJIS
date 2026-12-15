@@ -85,9 +85,15 @@
                 </div>
 
                 <div class="buttons">
-                    <a href="{{ route('pengemudi.charging.index') }}" class="btn-charging">
-                        ⚡ Kembali ke Menu Charging
-                    </a>
+                    @if (($transaksi->status_sesi ?? 'menunggu') === 'menunggu')
+                        <a href="{{ route('pengemudi.charging.index') }}" class="btn-charging">
+                            ⚡ Lanjut Charging
+                        </a>
+                    @else
+                        <a href="{{ route('pengemudi.charging.index') }}" class="btn-charging">
+                            ⚡ Kembali ke Menu Charging
+                        </a>
+                    @endif
                     <a href="{{ route('pengemudi.riwayat.index') }}" class="btn-print">
                         🕘 Lihat Riwayat Sesi
                     </a>

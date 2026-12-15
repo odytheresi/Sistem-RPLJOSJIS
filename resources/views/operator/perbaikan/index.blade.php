@@ -42,8 +42,10 @@
     .btn-danger { background: #fff; color: #dc2626; border-color: #fecaca; }
     .btn-danger:hover { background: #dc2626; color: #fff; }
     .btn-sm { padding: 6px 11px; font-size: 11px; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; pointer-events: none; }
     .alert { padding: 12px 16px; border-radius: 12px; margin-bottom: 18px; font-size: 13px; }
     .alert-success { background: #dcfce7; color: #166534; }
+    .alert-error { background: #fee2e2; color: #b91c1c; }
 
     /* ===== PANEL & TOOLBAR ===== */
     .dashboard-panel { background: white; border: 1px solid var(--line); border-radius: 15px; overflow: hidden; margin-bottom: 22px; }
@@ -135,6 +137,9 @@
         @if (session('success'))
             <div class="alert alert-success">✅ {{ session('success') }}</div>
         @endif
+        @if (session('error'))
+            <div class="alert alert-error">⚠️ {{ session('error') }}</div>
+        @endif
 
         <section class="dashboard-panel">
 
@@ -168,6 +173,7 @@
                             @php
                                 $tglJadwal = \Carbon\Carbon::parse($item->tgl_jadwal);
                                 $terlambat = $item->status === 'dijadwalkan' && $tglJadwal->lt(today());
+                                $bisaDihapus = in_array($item->status, ['selesai', 'dibatalkan'], true);
                             @endphp
                             <tr class="maint-row" data-status="{{ $item->status }}"
                                 data-search="{{ strtolower(($item->charger->kd_charger ?? '') . ' ' . ($item->charger->station->nama_st ?? '') . ' ' . ($item->charger->konektor->nama_konektor ?? '') . ' ' . $item->jenis_maintenance . ' ' . $item->status) }}">
@@ -187,12 +193,17 @@
                                     <div class="actions">
                                         <a href="{{ route('operator.perbaikan.show', $item) }}" class="btn btn-light btn-sm">Detail</a>
                                         <a href="{{ route('operator.perbaikan.edit', $item) }}" class="btn btn-light btn-sm">Edit</a>
-                                        <form action="{{ route('operator.perbaikan.destroy', $item) }}" method="POST"
-                                              onsubmit="return confirm('Hapus jadwal maintenance ini?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-danger btn-sm">Hapus</button>
-                                        </form>
+                                        @if ($bisaDihapus)
+                                            <form action="{{ route('operator.perbaikan.destroy', $item) }}" method="POST"
+                                                  onsubmit="return confirm('Hapus jadwal maintenance ini?')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-danger btn-sm">Hapus</button>
+                                            </form>
+                                        @else
+                                            <button type="button" class="btn btn-danger btn-sm" disabled
+                                                    title="Maintenance yang masih dijadwalkan/dalam proses tidak dapat dihapus.">Hapus</button>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>
