@@ -199,7 +199,24 @@
     .empty-box {
         background: white; border: 1px solid var(--line); border-radius: 15px;
         padding: 48px 20px; text-align: center; color: #98a2b3; font-size: 13px;
+        margin-bottom: 22px;
     }
+
+    /* ===== PAGINATION (previous | 1 | 2 | next) - warna ikut palet hijau ===== */
+    .pagination-wrap { margin: 4px 0 26px; }
+    ul.pagination {
+        display: inline-flex; list-style: none; flex-wrap: wrap;
+        background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+    }
+    ul.pagination li + li { border-left: 1px solid var(--line); }
+    ul.pagination a {
+        display: block; padding: 10px 20px; min-width: 44px; text-align: center;
+        color: var(--green-dark); font-size: 14px; font-weight: 600; cursor: pointer; user-select: none;
+        text-decoration: none; background: #fff; transition: background .15s;
+    }
+    ul.pagination li:not(.disabled):not(.active) a:hover { background: var(--green-soft); }
+    ul.pagination li.active a { background: var(--green); color: #fff; cursor: default; }
+    ul.pagination li.disabled a { color: #98a2b3; cursor: not-allowed; }
 
     /* ===== PANEL NAVIGASI (ala Google Maps) ===== */
     .nav-layout { display: grid; grid-template-columns: 350px 1fr; min-height: 560px; }
@@ -312,7 +329,7 @@
     .ua-detail b { color: var(--text); }
     .modal-footer { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; }
 
-    /* ===== TAMBAHAN: MODAL CRUD LOKASI (tambah / edit / detail / hapus) ===== */
+    /* ===== MODAL CRUD LOKASI (tambah / edit / detail / hapus) ===== */
     .modal-box.wide { max-width: 640px; }
     .modal-header h3.neutral { color: var(--text); }
     .form-group { margin-bottom: 14px; }
@@ -342,6 +359,34 @@
         .nav-side { order: 2; border-right: 0; border-top: 1px solid #edf0f5; max-height: none; }
         .form-row, .detail-grid { grid-template-columns: 1fr; }
     }
+
+    /* ===== PENANDA STASIUN BARU DITAMBAH / DIEDIT ===== */
+    .station-card.sorot {
+        border: 2px solid var(--green);
+        box-shadow: 0 0 0 4px #3d9e7133;
+        animation: sorotan 1.2s ease-in-out 5;
+    }
+    .station-card.sorot > .panel-header { background: linear-gradient(90deg, #cdebdc, #ffffff); }
+    @keyframes sorotan {
+        0%, 100% { box-shadow: 0 0 0 3px #3d9e7133; }
+        50%      { box-shadow: 0 0 0 10px #3d9e7155; }
+    }
+    .badge-baru {
+        display: inline-block; margin-left: 10px; padding: 4px 11px; border-radius: 999px;
+        background: var(--green); color: #fff; font-size: 11px; font-weight: 700; vertical-align: middle;
+        box-shadow: 0 3px 8px #3d9e7155;
+    }
+
+    /* ===== TOAST ===== */
+    .toast {
+        position: fixed; top: 20px; right: 20px; z-index: 3000; max-width: 360px;
+        background: #166534; color: #fff; padding: 14px 18px; border-radius: 12px;
+        font-size: 13px; font-weight: 600; line-height: 1.5;
+        box-shadow: 0 10px 28px rgba(0,0,0,.25);
+        opacity: 0; visibility: hidden; transform: translateY(-12px); transition: all .3s ease;
+    }
+    .toast.show { opacity: 1; visibility: visible; transform: translateY(0); }
+    .toast.warn { background: #9a3412; }
 </style>
 </head>
 <body>
@@ -381,7 +426,7 @@
             })->values()
             : collect();
 
-        // TAMBAHAN: data SEMUA stasiun (termasuk yang belum punya koordinat) untuk modal detail / edit / hapus
+        // Data SEMUA stasiun (termasuk yang belum punya koordinat) untuk modal detail / edit / hapus
         $crudData = isset($chargingStations)
             ? $chargingStations->map(function ($s) {
                 return [
@@ -401,7 +446,7 @@
                         }
                         return [
                             'kode'     => $c->kd_charger,
-                            'konektor' => $c->konektor ? $c->konektor->nama_konektor : '-',
+                            'konektor' => $c->konektor ? ($c->konektor->nama_konektor ?? $c->konektor->nm_konektor) : '-',
                             'daya'     => $c->daya_maks,
                             'tarif'    => $tarif,
                             'status'   => $c->status,
@@ -410,7 +455,26 @@
                 ];
             })->values()
             : collect();
+
+        // Data lama form jika validasi server gagal (dibuka kembali otomatis oleh JavaScript)
+        $oldForm = ($errors->any() && old('_mode'))
+            ? [
+                'mode'   => old('_mode'),
+                'id'     => old('_id'),
+                'values' => \Illuminate\Support\Arr::only(old(), ['nama_st', 'alamat', 'latitude', 'longitude', 'status']),
+                'errors' => $errors->messages(),
+            ]
+            : null;
     @endphp
+
+    {{-- Data untuk JavaScript. Dibaca lewat dataset, jadi di dalam <script> tidak ada sintaks Blade. --}}
+    <div id="page-data" hidden
+         data-stations="{{ json_encode($stationsData) }}"
+         data-crud="{{ json_encode($crudData) }}"
+         data-url-store="{{ route('operator.station.store') }}"
+         data-url-update="{{ route('operator.station.update', ['station' => '__ID__']) }}"
+         data-url-destroy="{{ route('operator.station.destroy', ['station' => '__ID__']) }}"
+         data-old="{{ json_encode($oldForm) }}"></div>
 
     <aside class="sidebar">
         <h1>⚡ EVChargeHub</h1>
@@ -437,7 +501,7 @@
             </div>
         </div>
 
-        <!-- TAMBAHAN: Notifikasi hasil aksi -->
+        <!-- Notifikasi hasil aksi -->
         @if(session('success'))
             <div class="alert alert-success">{{ session('success') }}</div>
         @endif
@@ -455,7 +519,134 @@
             </div>
         @endif
 
-        <!-- ===== PANEL NAVIGASI ===== -->
+        <!-- FITUR PENCARIAN LOKASI CHARGER -->
+        <div class="search-box">
+            <input type="text" id="search-station" autocomplete="off"
+                   placeholder="🔍 Cari berdasarkan nama stasiun, alamat, atau kode charger...">
+        </div>
+
+        <!-- ===== 1. DAFTAR STASIUN (5 per halaman, diatur oleh JavaScript) ===== -->
+        @if(isset($chargingStations) && $chargingStations->count() > 0)
+            <div id="station-list" class="station-list">
+                @foreach($chargingStations as $station)
+                    <section class="station-card dashboard-panel {{ (string) session('sorot') === (string) $station->getKey() ? 'sorot' : '' }}"
+                         id="station-{{ $station->getKey() }}"
+                         data-name="{{ $station->nama_st }}"
+                         data-address="{{ $station->alamat }}"
+                         data-codes="{{ $station->chargers->pluck('kd_charger')->implode(' ') }}">
+
+                        <div class="panel-header tinted">
+                            <div>
+                                <h3 class="section-title">{{ $station->nama_st }}
+                                    @if ((string) session('sorot') === (string) $station->getKey())
+                                        <span class="badge-baru">✓ Baru disimpan</span>
+                                    @endif
+                                </h3>
+                                <div class="section-subtitle">📍 {{ $station->alamat }}</div>
+                            </div>
+                            <div class="panel-actions">
+                                @php
+                                    $statusColor = '';
+                                    if(strtolower($station->status ?? '') == 'aktif' || strtolower($station->status ?? '') == 'tersedia') {
+                                        $statusColor = 'green';
+                                    } elseif(strtolower($station->status ?? '') == 'maintenance' || strtolower($station->status ?? '') == 'perbaikan') {
+                                        $statusColor = 'orange';
+                                    }
+                                @endphp
+                                <span class="badge {{ $statusColor }}">Status: {{ ucfirst($station->status ?? 'Aktif') }}</span>
+                                <span class="panel-count">Total Unit: {{ $station->chargers->count() }} Charger</span>
+
+                                @if($station->latitude && $station->longitude)
+                                    @if($station->chargers->where('status', 'tersedia')->count() > 0)
+                                        <button type="button" class="btn btn-sm"
+                                                onclick="pilihStasiun('{{ $station->getKey() }}')">
+                                            🧭 Rute ke Sini
+                                        </button>
+                                    @else
+                                        <button type="button" class="btn btn-sm btn-danger"
+                                                onclick="pilihStasiun('{{ $station->getKey() }}')">
+                                            ⛔ Tidak Tersedia
+                                        </button>
+                                    @endif
+                                @endif
+
+                                <!-- Aksi detail / edit / hapus -->
+                                <button type="button" class="btn btn-sm btn-light"
+                                        onclick="lihatDetail('{{ $station->getKey() }}')">🔎 Detail</button>
+                                <button type="button" class="btn btn-sm btn-light"
+                                        onclick="bukaForm('edit', '{{ $station->getKey() }}')">✏️ Edit</button>
+                                <button type="button" class="btn btn-sm btn-danger"
+                                        onclick="konfirmasiHapus('{{ $station->getKey() }}')">🗑 Hapus</button>
+                            </div>
+                        </div>
+
+                        <div class="panel-body">
+                            <div class="table-title">Daftar Perangkat Charger, Konektor &amp; Tarif</div>
+                            @if($station->chargers->count() > 0)
+                                <div class="table-responsive">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>Kode Charger</th>
+                                                <th>Jenis Konektor</th>
+                                                <th>Daya Maks</th>
+                                                <th>Tarif / kWh</th>
+                                                <th>Status Real-Time</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach($station->chargers as $charger)
+                                                @php
+                                                    $konektorName = $charger->konektor ? ($charger->konektor->nama_konektor ?? $charger->konektor->nm_konektor) : '-';
+                                                    $jenisCharging = $charger->konektor ? $charger->konektor->jenis_charging : '-';
+                                                    // Ambil tarif terbaru
+                                                    $tarifStr = 'Belum diatur';
+                                                    if ($charger->tarifs && $charger->tarifs->count() > 0) {
+                                                        $latestTarif = $charger->tarifs->sortByDesc('berlaku_mulai')->first();
+                                                        $tarifStr = 'Rp ' . number_format($latestTarif->harga_per_kWh, 0, ',', '.');
+                                                    }
+
+                                                    // Warna badge status real-time
+                                                    $badge = '';
+                                                    if ($charger->status === 'tersedia') {
+                                                        $badge = 'green';
+                                                    } elseif ($charger->status === 'digunakan') {
+                                                        $badge = 'blue';
+                                                    } elseif ($charger->status === 'error') {
+                                                        $badge = 'red';
+                                                    } elseif ($charger->status === 'perbaikan') {
+                                                        $badge = 'orange';
+                                                    }
+                                                @endphp
+                                                <tr>
+                                                    <td><strong>{{ $charger->kd_charger }}</strong></td>
+                                                    <td>{{ $konektorName }} <span class="hint">({{ $jenisCharging }})</span></td>
+                                                    <td>{{ $charger->daya_maks }} kW</td>
+                                                    <td><strong>{{ $tarifStr }}</strong></td>
+                                                    <td><span class="badge {{ $badge }}">{{ ucfirst($charger->status) }}</span></td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            @else
+                                <p class="empty-text">Belum ada perangkat charger yang terdaftar di stasiun ini.</p>
+                            @endif
+                        </div>
+                    </section>
+                @endforeach
+            </div>
+
+            <!-- Pesan jika pencarian tidak menemukan hasil -->
+            <div class="empty-box" id="noResult" style="display:none">Tidak ada stasiun yang cocok dengan pencarian Anda.</div>
+
+            <!-- Navigasi halaman -->
+            <div class="pagination-wrap" id="pagination"></div>
+        @else
+            <div class="empty-box">Belum ada data lokasi stasiun yang tersedia di database.</div>
+        @endif
+
+        <!-- ===== 2. PANEL NAVIGASI (DI BAWAH DAFTAR STASIUN) ===== -->
         <section class="dashboard-panel" id="navPanel">
             <div class="panel-header tinted">
                 <div>
@@ -501,121 +692,10 @@
             </div>
         </section>
 
-        <!-- FITUR PENCARIAN LOKASI CHARGER -->
-        <div class="search-box">
-            <input type="text" id="search-station" placeholder="🔍 Cari berdasarkan nama stasiun atau alamat...">
-        </div>
-
-        <!-- DAFTAR STASIUN -->
-        @if(isset($chargingStations) && $chargingStations->count() > 0)
-            <div id="station-list" class="station-list">
-                @foreach($chargingStations as $station)
-                    <section class="station-card dashboard-panel"
-                         data-name="{{ strtolower($station->nama_st) }}"
-                         data-address="{{ strtolower($station->alamat) }}">
-
-                        <div class="panel-header tinted">
-                            <div>
-                                <h3 class="section-title">{{ $station->nama_st }}</h3>
-                                <div class="section-subtitle">📍 {{ $station->alamat }}</div>
-                            </div>
-                            <div class="panel-actions">
-                                @php
-                                    $statusColor = '';
-                                    if(strtolower($station->status ?? '') == 'aktif' || strtolower($station->status ?? '') == 'tersedia') {
-                                        $statusColor = 'green';
-                                    } elseif(strtolower($station->status ?? '') == 'maintenance' || strtolower($station->status ?? '') == 'perbaikan') {
-                                        $statusColor = 'orange';
-                                    }
-                                @endphp
-                                <span class="badge {{ $statusColor }}">Status: {{ ucfirst($station->status ?? 'Aktif') }}</span>
-                                <span class="panel-count">Total Unit: {{ $station->chargers->count() }} Charger</span>
-
-                                @if($station->latitude && $station->longitude)
-                                    @if($station->chargers->where('status', 'tersedia')->count() > 0)
-                                        <button type="button" class="btn btn-sm"
-                                                onclick="pilihStasiun('{{ $station->getKey() }}')">
-                                            🧭 Rute ke Sini
-                                        </button>
-                                    @else
-                                        <button type="button" class="btn btn-sm btn-danger"
-                                                onclick="pilihStasiun('{{ $station->getKey() }}')">
-                                            ⛔ Tidak Tersedia
-                                        </button>
-                                    @endif
-                                @endif
-
-                                <!-- TAMBAHAN: aksi detail / edit / hapus -->
-                                <button type="button" class="btn btn-sm btn-light"
-                                        onclick="lihatDetail('{{ $station->getKey() }}')">🔎 Detail</button>
-                                <button type="button" class="btn btn-sm btn-light"
-                                        onclick="bukaForm('edit', '{{ $station->getKey() }}')">✏️ Edit</button>
-                                <button type="button" class="btn btn-sm btn-danger"
-                                        onclick="konfirmasiHapus('{{ $station->getKey() }}')">🗑 Hapus</button>
-                            </div>
-                        </div>
-
-                        <div class="panel-body">
-                            <div class="table-title">Daftar Perangkat Charger, Konektor &amp; Tarif</div>
-                            @if($station->chargers->count() > 0)
-                                <div class="table-responsive">
-                                    <table>
-                                        <thead>
-                                            <tr>
-                                                <th>Kode Charger</th>
-                                                <th>Jenis Konektor</th>
-                                                <th>Daya Maks</th>
-                                                <th>Tarif / kWh</th>
-                                                <th>Status Real-Time</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach($station->chargers as $charger)
-                                                @php
-                                                    $konektorName = $charger->konektor ? $charger->konektor->nama_konektor : '-';
-                                                    $jenisCharging = $charger->konektor ? $charger->konektor->jenis_charging : '-';
-                                                    // Ambil tarif terbaru
-                                                    $tarifStr = 'Belum diatur';
-                                                    if ($charger->tarifs && $charger->tarifs->count() > 0) {
-                                                        $latestTarif = $charger->tarifs->sortByDesc('berlaku_mulai')->first();
-                                                        $tarifStr = 'Rp ' . number_format($latestTarif->harga_per_kWh, 0, ',', '.');
-                                                    }
-
-                                                    // Warna badge status real-time
-                                                    $badge = '';
-                                                    if ($charger->status === 'tersedia') {
-                                                        $badge = 'green';
-                                                    } elseif ($charger->status === 'digunakan') {
-                                                        $badge = 'blue';
-                                                    } elseif ($charger->status === 'error') {
-                                                        $badge = 'red';
-                                                    } elseif ($charger->status === 'perbaikan') {
-                                                        $badge = 'orange';
-                                                    }
-                                                @endphp
-                                                <tr>
-                                                    <td><strong>{{ $charger->kd_charger }}</strong></td>
-                                                    <td>{{ $konektorName }} <span class="hint">({{ $jenisCharging }})</span></td>
-                                                    <td>{{ $charger->daya_maks }} kW</td>
-                                                    <td><strong>{{ $tarifStr }}</strong></td>
-                                                    <td><span class="badge {{ $badge }}">{{ ucfirst($charger->status) }}</span></td>
-                                                </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
-                                </div>
-                            @else
-                                <p class="empty-text">Belum ada perangkat charger yang terdaftar di stasiun ini.</p>
-                            @endif
-                        </div>
-                    </section>
-                @endforeach
-            </div>
-        @else
-            <div class="empty-box">Belum ada data lokasi stasiun yang tersedia di database.</div>
-        @endif
-
     </main>
+
+    <!-- Toast notifikasi -->
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <!-- ===== MODAL: STASIUN TIDAK BISA DIGUNAKAN ===== -->
     <div class="modal-overlay" id="uaModal">
@@ -631,7 +711,7 @@
         </div>
     </div>
 
-    <!-- ===== TAMBAHAN MODAL: FORM TAMBAH / EDIT LOKASI ===== -->
+    <!-- ===== MODAL: FORM TAMBAH / EDIT LOKASI ===== -->
     <div class="modal-overlay" id="formModal">
         <div class="modal-box wide">
             <div class="modal-header">
@@ -664,20 +744,20 @@
                 <div class="form-row">
                     <div class="form-group">
                         <label for="latitude">Latitude</label>
-                        <input type="number" id="latitude" name="latitude" step="any" min="-90" max="90"
+                        <input type="number" id="latitude" name="latitude" step="any" min="-11" max="6"
                                class="form-control @error('latitude') is-invalid @enderror"
                                value="{{ old('latitude') }}" placeholder="-7.795580" required>
                         @error('latitude') <div class="invalid-feedback">{{ $message }}</div> @enderror
                     </div>
                     <div class="form-group">
                         <label for="longitude">Longitude</label>
-                        <input type="number" id="longitude" name="longitude" step="any" min="-180" max="180"
+                        <input type="number" id="longitude" name="longitude" step="any" min="95" max="141"
                                class="form-control @error('longitude') is-invalid @enderror"
                                value="{{ old('longitude') }}" placeholder="110.369490" required>
                         @error('longitude') <div class="invalid-feedback">{{ $message }}</div> @enderror
                     </div>
                 </div>
-                <div class="form-text" style="margin:-6px 0 14px">Koordinat dipakai untuk menampilkan lokasi station di peta pengemudi.</div>
+                <div class="form-text" style="margin:-6px 0 14px">Koordinat wilayah Indonesia: latitude -11 sampai 6, longitude 95 sampai 141. Dipakai untuk menampilkan lokasi station di peta pengemudi.</div>
 
                 <div class="form-group">
                     <label for="status">Status station</label>
@@ -698,7 +778,7 @@
         </div>
     </div>
 
-    <!-- ===== TAMBAHAN MODAL: DETAIL LOKASI ===== -->
+    <!-- ===== MODAL: DETAIL LOKASI ===== -->
     <div class="modal-overlay" id="detailModal">
         <div class="modal-box wide">
             <div class="modal-header">
@@ -713,7 +793,7 @@
         </div>
     </div>
 
-    <!-- ===== TAMBAHAN MODAL: KONFIRMASI HAPUS ===== -->
+    <!-- ===== MODAL: KONFIRMASI HAPUS ===== -->
     <div class="modal-overlay" id="deleteModal">
         <div class="modal-box">
             <div class="modal-header">
@@ -743,7 +823,8 @@
          *  - Ikuti rute         : snap ke rute, reroute otomatis, notifikasi belokan
          *  - Stasiun tanpa charger tersedia tidak bisa dipilih (ditampilkan alasannya)
          * ===================================================== */
-        const STATIONS = @json($stationsData);
+        const PAGE = document.getElementById('page-data').dataset;
+        const STATIONS = JSON.parse(PAGE.stations);
         const OSRM = 'https://router.project-osrm.org';   // server demo; untuk produksi gunakan server OSRM/ORS sendiri
 
         let map, userMarker, accCircle, routeCasing, routeLine;
@@ -757,6 +838,15 @@
 
         // Stasiun dianggap tidak bisa digunakan jika tidak ada satu pun charger yang tersedia
         const isDown = s => s.tersedia === 0;
+
+        /* ---------- Toast ---------- */
+        function toast(msg, warn) {
+            const t = $('toast');
+            t.textContent = msg;
+            t.className = 'toast show' + (warn ? ' warn' : '');
+            clearTimeout(t._timer);
+            t._timer = setTimeout(() => t.classList.remove('show'), 7000);
+        }
 
         /* ---------- Helper ---------- */
         function hav4(la1, ln1, la2, ln2) {
@@ -1187,24 +1277,184 @@
         $('btnStart').addEventListener('click', () => { navigating ? stopNavigation(false) : startNavigation(); });
         $('btnCancel').addEventListener('click', cancelRoute);
 
-        /* ---------- Pencarian kartu stasiun ---------- */
-        $('search-station').addEventListener('input', function (e) {
-            const keyword = e.target.value.toLowerCase();
-            document.querySelectorAll('.station-card').forEach(function (card) {
-                const name = card.getAttribute('data-name');
-                const address = card.getAttribute('data-address');
-                card.style.display = (name.includes(keyword) || address.includes(keyword)) ? 'block' : 'none';
-            });
-        });
+        /* =====================================================
+         *  PENANDA AKSI TERAKHIR (tambah / edit / hapus)
+         *  Sebelum form dikirim, aksi disimpan di sessionStorage.
+         *  Setelah halaman dimuat ulang, kartu terkait ditandai.
+         * ===================================================== */
+        const PENDING_KEY = 'evch_pending';
+        function simpanAksi(data) {
+            try { sessionStorage.setItem(PENDING_KEY, JSON.stringify(Object.assign({ t: Date.now() }, data))); } catch (e) {}
+        }
+        let PEND = null;
+        try {
+            PEND = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null');
+            sessionStorage.removeItem(PENDING_KEY);
+        } catch (e) { PEND = null; }
+
+        // Abaikan jika sudah kadaluarsa (> 60 detik) atau validasi server gagal
+        const GAGAL_VALIDASI = JSON.parse(PAGE.old) !== null;
+        if (PEND && (Date.now() - PEND.t > 60000 || GAGAL_VALIDASI)) PEND = null;
 
         /* =====================================================
-         *  TAMBAHAN: CRUD LOKASI STASIUN (tambah, edit, detail, hapus)
+         *  PENCARIAN + PAGINATION DAFTAR STASIUN (5 per halaman)
+         *  - Pencarian mencari di SEMUA stasiun, bukan hanya halaman aktif.
+         *  - Huruf besar/kecil, tanda hubung, dan spasi ganda diabaikan.
+         *  - Yang dicari: nama stasiun, alamat, dan kode charger.
+         *  - Tombol pagination SELALU tampil (previous | 1 | 2 | next).
          * ===================================================== */
-        const CRUD = @json($crudData);
-        const URL_STORE   = @json(route('operator.station.store'));
-        const URL_UPDATE  = @json(route('operator.station.update', ['station' => '__ID__']));
-        const URL_DESTROY = @json(route('operator.station.destroy', ['station' => '__ID__']));
+        const PER_PAGE = 5;
+        const cards = Array.from(document.querySelectorAll('.station-card'));
+        let filtered = cards.slice();
+        let currentPage = 1;
+
+        // Samakan format teks: huruf kecil, tanpa aksen, simbol & spasi ganda jadi satu spasi
+        const norm = s => String(s || '')
+            .toLowerCase()
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim();
+
+        // Teks yang bisa dicari tiap kartu
+        cards.forEach(c => {
+            c._search = norm(c.dataset.name + ' ' + c.dataset.address + ' ' + c.dataset.codes);
+        });
+
+        function applySearch() {
+            const tokens = norm($('search-station').value).split(' ').filter(Boolean);
+            filtered = tokens.length
+                ? cards.filter(c => tokens.every(t => c._search.includes(t)))
+                : cards.slice();
+            currentPage = 1;
+            renderPage();
+        }
+
+        function pageNumbers(current, total) {
+            // Contoh hasil: [1, '…', 4, 5, 6, '…', 12]
+            if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+            const set = new Set([1, total, current - 1, current, current + 1]);
+            const nums = [...set].filter(n => n >= 1 && n <= total).sort((a, b) => a - b);
+            const out = [];
+            nums.forEach((n, i) => {
+                if (i && n - nums[i - 1] > 1) out.push('…');
+                out.push(n);
+            });
+            return out;
+        }
+
+        function renderPage() {
+            if (!cards.length) return;
+            const total = filtered.length;
+            const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+            if (currentPage > pages) currentPage = pages;
+            if (currentPage < 1) currentPage = 1;
+
+            const start = (currentPage - 1) * PER_PAGE;
+            const visible = filtered.slice(start, start + PER_PAGE);
+
+            cards.forEach(c => { c.style.display = 'none'; });
+            visible.forEach(c => { c.style.display = ''; });
+
+            $('noResult').style.display = total === 0 ? '' : 'none';
+
+            const box = $('pagination');
+            if (total === 0) { box.innerHTML = ''; return; }
+
+            const first = currentPage === 1;
+            const last = currentPage === pages;
+            const item = (label, page, cls) =>
+                '<li class="' + cls + '"><a href="#" data-page="' + page + '">' + label + '</a></li>';
+
+            // SELALU tampil, walaupun hanya 1 halaman
+            box.innerHTML = '<ul class="pagination">' +
+                item('previous', currentPage - 1, first ? 'disabled' : '') +
+                pageNumbers(currentPage, pages).map(n =>
+                    n === '…'
+                        ? '<li class="disabled"><a href="#" data-page="0">…</a></li>'
+                        : item(n, n, n === currentPage ? 'active' : '')
+                ).join('') +
+                item('next', currentPage + 1, last ? 'disabled' : '') +
+                '</ul>';
+
+            // Pasang klik langsung di setiap tombol
+            box.querySelectorAll('ul.pagination a').forEach(a => {
+                a.addEventListener('click', ev => {
+                    ev.preventDefault();
+                    const li = a.parentNode;
+                    const n = parseInt(a.getAttribute('data-page'), 10);
+                    if (li.classList.contains('disabled') || li.classList.contains('active') || !n) return;
+                    goToPage(n);
+                });
+            });
+        }
+
+        function goToPage(n) {
+            currentPage = n;
+            renderPage();
+            $('search-station').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // Beri penanda jelas pada satu kartu stasiun
+        function sorotKartu(card, label) {
+            if (!card) return false;
+            $('search-station').value = '';            // reset pencarian supaya kartu pasti terlihat
+            filtered = cards.slice();
+            currentPage = Math.floor(filtered.indexOf(card) / PER_PAGE) + 1;
+            renderPage();
+
+            card.classList.add('sorot');
+            const h = card.querySelector('.section-title');
+            h.querySelectorAll('.badge-baru').forEach(b => b.remove());
+            const b = document.createElement('span');
+            b.className = 'badge-baru';
+            b.textContent = label;
+            h.appendChild(b);
+
+            setTimeout(() => card.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
+            return true;
+        }
+
+        if (cards.length) {
+            $('search-station').addEventListener('input', applySearch);
+            renderPage();
+
+            // Cari kartu yang perlu ditandai: dari server (session 'sorot') atau dari aksi yang tersimpan di browser
+            let target = document.querySelector('.station-card.sorot');
+            let label = '✓ Baru disimpan';
+            if (PEND && PEND.mode === 'edit')   label = '✓ Baru diperbarui';
+            if (PEND && PEND.mode === 'create') label = '✓ Baru ditambahkan';
+
+            if (!target && PEND) {
+                if (PEND.mode === 'edit') {
+                    target = document.getElementById('station-' + PEND.id);
+                } else if (PEND.mode === 'create') {
+                    const n = norm(PEND.nama);
+                    const cocok = cards.filter(c => norm(c.dataset.name) === n);
+                    target = cocok[cocok.length - 1] || null;
+                }
+            }
+
+            if (target && sorotKartu(target, label)) {
+                const nm = target.dataset.name;
+                const kata = label.indexOf('ditambahkan') > -1 ? 'ditambahkan' : (label.indexOf('diperbarui') > -1 ? 'diperbarui' : 'disimpan');
+                toast('✓ Stasiun "' + nm + '" berhasil ' + kata + '.');
+            }
+        }
+
+        // Notifikasi setelah hapus
+        if (PEND && PEND.mode === 'delete') {
+            toast('🗑 Stasiun "' + PEND.nama + '" telah dihapus.', true);
+        }
+
+        /* =====================================================
+         *  CRUD LOKASI STASIUN (tambah, edit, detail, hapus)
+         * ===================================================== */
+        const CRUD = JSON.parse(PAGE.crud);
+        const URL_STORE   = PAGE.urlStore;
+        const URL_UPDATE  = PAGE.urlUpdate;
+        const URL_DESTROY = PAGE.urlDestroy;
         const ST_BADGE = { aktif: 'green', tersedia: 'green', maintenance: 'orange', perbaikan: 'orange', nonaktif: '' };
+        let deleteName = '';
 
         const findCrud = id => CRUD.find(x => x.id === String(id));
         function bukaModal(id)  { $(id).classList.add('active'); }
@@ -1216,6 +1466,14 @@
         });
         document.addEventListener('keydown', e => {
             if (e.key === 'Escape') ['formModal', 'detailModal', 'deleteModal'].forEach(tutupModal);
+        });
+
+        // Simpan aksi sebelum form dikirim (dipakai untuk penanda setelah halaman dimuat ulang)
+        $('stationForm').addEventListener('submit', () => {
+            simpanAksi({ mode: $('fMode').value, id: $('fId').value, nama: $('nama_st').value });
+        });
+        $('deleteForm').addEventListener('submit', () => {
+            simpanAksi({ mode: 'delete', nama: deleteName });
         });
 
         /* ---------- Tambah / Edit ---------- */
@@ -1291,6 +1549,7 @@
         function konfirmasiHapus(id) {
             const s = findCrud(id);
             if (!s) return;
+            deleteName = s.nama;
             $('deleteTitle').textContent = '🗑 Hapus "' + s.nama + '"?';
             let html = '<p class="ua-intro">Lokasi stasiun ini akan dihapus. Tindakan ini tidak dapat dibatalkan.</p>';
             if (s.total > 0) {
@@ -1303,28 +1562,19 @@
         }
 
         /* ---------- Buka kembali form jika validasi server gagal ---------- */
-        @if($errors->any() && old('_mode'))
-            bukaForm(@json(old('_mode')), @json(old('_id')), {
-                nama_st:   @json(old('nama_st')),
-                alamat:    @json(old('alamat')),
-                latitude:  @json(old('latitude')),
-                longitude: @json(old('longitude')),
-                status:    @json(old('status', 'aktif'))
+        const OLD = JSON.parse(PAGE.old);
+        if (OLD) {
+            bukaForm(OLD.mode, OLD.id, OLD.values);
+            Object.entries(OLD.errors).forEach(([field, msgs]) => {
+                const el = $(field);
+                if (!el) return;
+                el.classList.add('is-invalid');
+                const d = document.createElement('div');
+                d.className = 'invalid-feedback';
+                d.textContent = msgs[0];
+                el.insertAdjacentElement('afterend', d);
             });
-            // Tandai field yang bermasalah
-            @foreach(['nama_st', 'alamat', 'latitude', 'longitude', 'status'] as $f)
-                @error($f)
-                    (function () {
-                        const el = $(@json($f));
-                        el.classList.add('is-invalid');
-                        const d = document.createElement('div');
-                        d.className = 'invalid-feedback';
-                        d.textContent = @json($message);
-                        el.insertAdjacentElement('afterend', d);
-                    })();
-                @enderror
-            @endforeach
-        @endif
+        }
     </script>
 </body>
 </html>

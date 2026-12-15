@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 
 class AdminAuthController extends Controller
 {
@@ -17,6 +18,17 @@ class AdminAuthController extends Controller
             'identifier' => 'required|string',
             'password'   => 'required|string',
         ]);
+
+        // Batasi percobaan gagal: 10 kali per menit per IP
+        $kunciLimit = 'login-admin|' . $request->ip();
+
+        if (RateLimiter::tooManyAttempts($kunciLimit, 10)) {
+            $detik = RateLimiter::availableIn($kunciLimit);
+
+            return response()->json([
+                'message' => "Terlalu banyak percobaan. Coba lagi dalam {$detik} detik.",
+            ], 429);
+        }
 
         $user = User::with(['role.hakAkses', 'admin'])
             ->where('identifier', $data['identifier'])
@@ -32,30 +44,39 @@ class AdminAuthController extends Controller
             ], 423);
         }
 
-        // 2. Password salah atau user tidak ada
-        if (! $user || ! Hash::check($data['password'], $user->password)) {
-            if ($user) {
-                $user->failed_login++;
+        // 2. ID pengguna tidak ditemukan
+        if (! $user) {
+            RateLimiter::hit($kunciLimit, 60);
+            Audit_Log::catat('login_gagal', 'Login gagal: ' . $data['identifier'], 'User', null, null);
 
-                if ($user->failed_login >= config('ev.max_login_gagal')) {
-                    $user->locked_until = now()->addMinutes(config('ev.kunci_menit'));
-                    $user->failed_login = 0;
-                }
-                $user->save();
+            // Apakah kata sandinya cocok dengan salah satu akun admin?
+            $sandiCocok = User::has('admin')->pluck('password')
+                ->contains(fn ($hash) => Hash::check($data['password'], $hash));
+
+            if ($sandiCocok) {
+                return $this->gagalLogin('ID pengguna salah.', ['identifier']);
             }
 
-            Audit_Log::catat(
-                'login_gagal',
-                'Login gagal: ' . $data['identifier'],
-                'User',
-                $user ? (string) $user->id_user : null,
-                $user?->id_user
-            );
-
-            return response()->json(['message' => 'Identifier atau password salah.'], 401);
+            return $this->gagalLogin('ID pengguna atau kata sandi salah.', ['identifier', 'password']);
         }
 
-        // 3. Akun/role nonaktif atau bukan admin
+        // 3. ID benar, kata sandi salah
+        if (! Hash::check($data['password'], $user->password)) {
+            RateLimiter::hit($kunciLimit, 60);
+            $user->failed_login++;
+
+            if ($user->failed_login >= config('ev.max_login_gagal')) {
+                $user->locked_until = now()->addMinutes(config('ev.kunci_menit'));
+                $user->failed_login = 0;
+            }
+            $user->save();
+
+            Audit_Log::catat('login_gagal', 'Login gagal: ' . $data['identifier'], 'User', (string) $user->id_user, $user->id_user);
+
+            return $this->gagalLogin('Kata sandi salah.', ['password']);
+        }
+
+        // 4. Akun/role nonaktif atau bukan admin
         if ($user->status !== 'aktif' || $user->role?->status !== 'aktif') {
             Audit_Log::catat('login_gagal', 'Akun nonaktif', 'User', (string) $user->id_user, $user->id_user);
             return response()->json(['message' => 'Akun Anda dinonaktifkan. Hubungi admin.'], 403);
@@ -66,16 +87,29 @@ class AdminAuthController extends Controller
             return response()->json(['message' => 'Akun ini bukan akun admin.'], 403);
         }
 
-        // 4. Berhasil
+        // 5. Berhasil
+        RateLimiter::clear($kunciLimit);
         $user->forceFill(['failed_login' => 0, 'locked_until' => null])->save();
         $user->tokens()->delete(); // hapus token lama
 
         Audit_Log::catat('login', null, 'User', (string) $user->id_user, $user->id_user);
 
         return response()->json([
-            'token' => $user->createToken('admin', ['*'], now()->addMinutes(config('ev.timeout_menit')))->plainTextToken,
+            // Batas maksimal sesi 8 jam; batas tidak aktif 15 menit diatur SesiAktif
+            'token' => $user->createToken('admin', ['*'], now()->addHours(8))->plainTextToken,
             'user'  => $user,
         ]);
+    }
+
+    // Kirim pesan beserta kotak input mana yang harus merah
+    private function gagalLogin(string $pesan, array $kolom): JsonResponse
+    {
+        $errors = [];
+        foreach ($kolom as $k) {
+            $errors[$k] = [$pesan];
+        }
+
+        return response()->json(['message' => $pesan, 'errors' => $errors], 401);
     }
 
     public function logout(Request $request): JsonResponse

@@ -41,7 +41,7 @@ class TarifController extends Controller
         ];
     }
 
-    public function index(): View
+        public function index(): View
     {
         $op = $this->currentOperator();
 
@@ -50,7 +50,15 @@ class TarifController extends Controller
             ->orderByDesc('berlaku_mulai')
             ->get();
 
-        return view('operator.tarif.index', compact('tarifs'));
+        // Tarif yang baru ditambah/diedit dinaikkan ke posisi paling atas
+        $sorot = session('sorot');
+        if ($sorot) {
+            $tarifs = $tarifs
+                ->sortBy(fn ($t) => (string) $t->getKey() === (string) $sorot ? 0 : 1)
+                ->values();
+        }
+
+        return view('operator.tarif.index', compact('tarifs', 'sorot'));
     }
 
     public function create(): View

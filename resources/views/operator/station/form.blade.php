@@ -14,7 +14,7 @@
         <label for="nama_station" class="form-label">Nama station</label>
         <input type="text" id="nama_station" name="nama_station" maxlength="100"
                class="form-control form-control-lg @error('nama_station') is-invalid @enderror"
-               value="{{ old('nama_station', $station->nama_station ?? '') }}" required>
+               value="{{ old('nama_station', $station->na ?? '') }}" required>
         @error('nama_station') <div class="invalid-feedback">{{ $message }}</div> @enderror
     </div>
 

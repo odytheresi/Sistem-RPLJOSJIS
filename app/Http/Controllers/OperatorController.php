@@ -162,8 +162,8 @@ class OperatorController extends Controller
         ));
     }
 
-    public function lokasiStasiun(): View
-    {
+       public function lokasiStasiun(): View
+     {
         $op = $this->operatorLogin();
 
         // Hanya stasiun milik operator yang login (konsisten dengan checkOwner
@@ -172,6 +172,14 @@ class OperatorController extends Controller
             ->with(['chargers.konektor', 'chargers.tarifs', 'chargers.perbaikan'])
             ->orderBy('id_station')
             ->get();
+
+        // Stasiun yang baru ditambah/diedit dinaikkan ke posisi paling atas
+        $sorot = session('sorot');
+        if ($sorot) {
+            $chargingStations = $chargingStations
+                ->sortBy(fn ($s) => (string) $s->getKey() === (string) $sorot ? 0 : 1)
+                ->values();
+        }
 
         return view('operator.lokasi_stasiun', compact('chargingStations'));
     }

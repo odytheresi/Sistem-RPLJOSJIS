@@ -22,10 +22,11 @@ class SesiAktif
             if ($last && (now()->timestamp - $last) > self::BATAS_DETIK) {
                 $token->delete();
                 Cache::forget($key);
-                abort(401, 'Sesi berakhir karena tidak aktif.');
+                abort(401, 'Sesi berakhir karena tidak aktif. Silakan login kembali.');
             }
 
-            Cache::put($key, now()->timestamp, now()->addHours(1));
+            // Disimpan selama umur token (8 jam)
+            Cache::put($key, now()->timestamp, now()->addHours(8));
         }
 
         return $next($request);
