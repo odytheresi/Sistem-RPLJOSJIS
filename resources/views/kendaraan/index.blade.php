@@ -48,6 +48,9 @@
         .btn-edit{border:0;color:#fff;background:linear-gradient(135deg,var(--green),var(--green-deep))}
         .btn-hapus{border:1px solid #fecaca;background:#fff;color:#dc2626}
         .btn-hapus:hover{background:#fee2e2}
+        .btn-hapus[disabled]{background:#f3f4f6;border-color:#e5e7eb;color:#9ca3af;cursor:not-allowed}
+        .btn-hapus[disabled]:hover{background:#f3f4f6}
+        .catatan-hapus{margin:8px 0 0;font-size:11.5px;color:var(--muted);line-height:1.5}
     </style>
 </head>
 <body class="in-phone">
@@ -124,16 +127,27 @@
                                class="btn-edit">
                                 Edit
                             </a>
-                            <form action="{{ route('pengemudi.kendaraan.destroy', $kendaraan->id_kendaraan) }}"
-                                  method="POST"
-                                  onsubmit="return confirm('Yakin ingin menghapus kendaraan ini?')">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn-hapus">
+                            @if ($kendaraan->sesi_charger_count > 0)
+                                {{-- Punya riwayat sesi charging: tidak boleh dihapus --}}
+                                <button type="button" class="btn-hapus" disabled
+                                        title="Tidak bisa dihapus karena sudah punya riwayat charging">
                                     Hapus
                                 </button>
-                            </form>
+                            @else
+                                <form action="{{ route('pengemudi.kendaraan.destroy', $kendaraan->id_kendaraan) }}"
+                                      method="POST"
+                                      onsubmit="return confirm('Yakin ingin menghapus kendaraan ini?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn-hapus">
+                                        Hapus
+                                    </button>
+                                </form>
+                            @endif
                         </div>
+                        @if ($kendaraan->sesi_charger_count > 0)
+                            <p class="catatan-hapus">Kendaraan ini sudah punya riwayat sesi charging sehingga tidak dapat dihapus.</p>
+                        @endif
                     </div>
                 @endforeach
             @endif
