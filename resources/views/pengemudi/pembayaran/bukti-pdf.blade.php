@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -85,7 +84,7 @@
         </tr>
         <tr>
             <td>Tanggal Pembayaran</td>
-            <td>{{ \Carbon\Carbon::parse($transaksi->wkt_byr)->format('d-m-Y H:i') }}</td>
+            <td>{{ \Carbon\Carbon::parse($transaksi->wkt_byr)->translatedFormat('d F Y, H:i:s') }} WIB</td>
         </tr>
         <tr>
             <td>Metode Pembayaran</td>
@@ -93,11 +92,11 @@
         </tr>
         <tr>
             <td>Waktu Mulai Charging</td>
-            <td>{{ \Carbon\Carbon::parse($transaksi->wkt_mulai)->format('d-m-Y H:i') }}</td>
+            <td>{{ $transaksi->wkt_mulai ? \Carbon\Carbon::parse($transaksi->wkt_mulai)->translatedFormat('d F Y, H:i:s') . ' WIB' : '-' }}</td>
         </tr>
         <tr>
             <td>Waktu Selesai Charging</td>
-            <td>{{ \Carbon\Carbon::parse($transaksi->wkt_selesai)->format('d-m-Y H:i') }}</td>
+            <td>{{ $transaksi->wkt_selesai ? \Carbon\Carbon::parse($transaksi->wkt_selesai)->translatedFormat('d F Y, H:i:s') . ' WIB' : 'Belum selesai' }}</td>
         </tr>
         <tr>
             <td>Energi Digunakan</td>
@@ -124,6 +123,8 @@
         Bukti pembayaran resmi dari sistem EV Charging.
         <br>
         Harap simpan dokumen ini sebagai bukti transaksi.
+        <br>
+        Dicetak pada {{ now()->translatedFormat('d F Y, H:i:s') }} WIB
     </div>
 </div>
 </body>

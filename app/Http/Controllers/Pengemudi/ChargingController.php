@@ -45,7 +45,7 @@ class ChargingController extends Controller
                   ->orWhere('berlaku_mulai', '<=', now()->toDateString());
             })
             ->orderByDesc('berlaku_mulai')
-            ->orderByDesc('id')          // tambahkan baris ini
+            ->orderByDesc('id')
             ->first();
     }
 
@@ -158,7 +158,15 @@ class ChargingController extends Controller
         $request->validate([
             'id_kendaraan' => 'required|integer',
             'id_charger'   => 'required|integer',
-            'energi_pakai' => 'required|numeric|min:0.01|max:9999',
+            'energi_pakai' => 'required|numeric|min:0.01',
+        ], [
+            'id_kendaraan.required' => 'Silakan pilih kendaraan terlebih dahulu.',
+            'id_kendaraan.integer'  => 'Kendaraan tidak valid.',
+            'id_charger.required'   => 'Silakan pilih stasiun dan konektor terlebih dahulu.',
+            'id_charger.integer'    => 'Charger tidak valid.',
+            'energi_pakai.required' => 'Jumlah kWh wajib diisi.',
+            'energi_pakai.numeric'  => 'Jumlah kWh harus berupa angka.',
+            'energi_pakai.min'      => 'Jumlah kWh minimal :min kWh.',
         ]);
         $userId = Auth::id();
 
@@ -170,6 +178,15 @@ class ChargingController extends Controller
         if (!$kendaraan) {
             return back()->withErrors([
                 'id_kendaraan' => 'Kendaraan tidak valid.'
+            ])->withInput();
+        }
+
+        // Batas kWh = kapasitas baterai kendaraan yang dipilih
+        $kapasitas = (float) $kendaraan->kapasitas_baterai;
+        if ($kapasitas > 0 && (float) $request->energi_pakai > $kapasitas) {
+            return back()->withErrors([
+                'energi_pakai' => 'Jumlah kWh melebihi kapasitas baterai kendaraan. Maksimal '
+                    . number_format($kapasitas, 2, ',', '.') . ' kWh.'
             ])->withInput();
         }
 
@@ -303,6 +320,10 @@ class ChargingController extends Controller
     {
         $request->validate([
             'energi_terisi' => 'required|numeric|min:0',
+        ], [
+            'energi_terisi.required' => 'Data energi terisi tidak ditemukan.',
+            'energi_terisi.numeric'  => 'Data energi terisi harus berupa angka.',
+            'energi_terisi.min'      => 'Data energi terisi tidak boleh negatif.',
         ]);
         $userId = Auth::id();
 
@@ -341,16 +362,18 @@ class ChargingController extends Controller
         $energi = (float) $request->energi_terisi;
         $targetEnergi = (float) $sesi->energi_pakai;
 
-        // Validasi energi aktual
-        if ($energi > $targetEnergi) {
+        // Validasi energi aktual (toleransi pembulatan 0,01 kWh)
+        if ($energi > $targetEnergi + 0.01) {
             return back()->withErrors([
                 'charging' => 'Energi terisi tidak boleh melebihi target.'
             ]);
         }
-         $waktuSelesai = now();
-         $detik = Carbon::parse($sesi->wkt_mulai)->diffInSeconds($waktuSelesai, true);
-         $durasi = max(1, (int) ceil($detik / 60));
-         
+        $energi = min($energi, $targetEnergi);
+
+        $waktuSelesai = now();
+        $detik = Carbon::parse($sesi->wkt_mulai)->diffInSeconds($waktuSelesai, true);
+        $durasi = max(1, (int) ceil($detik / 60));
+
         // Hitung biaya berdasarkan energi aktual
         $hargaPerKwh = (float) $tarif->harga_per_kwh;
         $totalBayar = round($energi * $hargaPerKwh, 2);
@@ -397,6 +420,8 @@ class ChargingController extends Controller
                     . number_format($selisih, 0, ',', '.')
                     . ' merupakan simulasi pengembalian dana.';
             }
+            $isiNotifikasi .= ' Detail sesi dapat dilihat di menu Riwayat.';
+
             Notifikasi::create([
                 'id_user'     => $userId,
                 'jenis'       => 'charging',
@@ -406,8 +431,16 @@ class ChargingController extends Controller
                 'waktu'       => $waktuSelesai,
             ]);
         });
+
         return redirect()->route('pengemudi.charging.index')
-            ->with('success', 'Charging berhasil diakhiri!');
+            ->with('success', 'Charging selesai. Status dan detail sesi dapat dilihat di menu Riwayat.')
+            ->with('receipt', [
+                'id_sesi'     => $sesi->id_sesi,
+                'energi'      => $energi,
+                'tarif'       => $hargaPerKwh,
+                'durasi'      => $durasi,
+                'total_bayar' => $totalBayar,
+            ]);
     }
 
     // ==========================================
@@ -417,6 +450,9 @@ class ChargingController extends Controller
     {
         $request->validate([
             'id_sesi' => 'required|integer',
+        ], [
+            'id_sesi.required' => 'Sesi charging tidak ditemukan.',
+            'id_sesi.integer'  => 'Sesi charging tidak valid.',
         ]);
         $userId = Auth::id();
 

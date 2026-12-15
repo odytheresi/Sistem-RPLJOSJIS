@@ -202,7 +202,7 @@ class HakAksesSeeder extends Seeder
                 'lihat' => true,
                 'tambah' => false,
                 'ubah' => true,
-                'hapus' => false,
+                'hapus' => true,
             ],
             [
                 'id_role' => $roles['operator'],

@@ -44,7 +44,7 @@
                             };
                         @endphp
                         <tr>
-                            <td class="fw-semibold">{{ $station->nama_station }}</td>
+                            <td class="fw-semibold">{{ $station->nama_st }}</td>
                             <td>{{ $station->alamat }}</td>
                             <td class="text-center">{{ $station->chargers_count }}</td>
                             <td>
@@ -57,7 +57,7 @@
                                    class="btn btn-outline-secondary btn-sm">Edit</a>
                                 <form action="{{ route('operator.station.destroy', $station) }}"
                                       method="POST" class="d-inline"
-                                      onsubmit="return confirm('Hapus station {{ $station->nama_station }}?');">
+                                      onsubmit="return confirm('Hapus station {{ $station->nama_st }}?');">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-outline-danger btn-sm">Hapus</button>

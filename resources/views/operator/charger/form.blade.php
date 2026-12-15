@@ -108,10 +108,12 @@
         <div class="form-grid">
             <div class="form-group">
                 <label for="harga_per_kWh">Harga per kWh (Rp)</label>
-                <input type="number" id="harga_per_kWh" name="harga_per_kWh" min="0" step="1"
+                <input type="number" id="harga_per_kWh" name="harga_per_kWh" min="0"
+                       max="{{ config('ev.max_harga_per_kwh') }}" step="1"
                        class="form-control @error('harga_per_kWh') is-invalid @enderror"
                        value="{{ $hargaDefault }}" placeholder="mis. 2500" required>
                 @error('harga_per_kWh')<span class="field-error">{{ $message }}</span>@enderror
+                <span class="hint">Maksimal Rp {{ number_format((float) config('ev.max_harga_per_kwh'), 0, ',', '.') }}/kWh.</span>
             </div>
 
             <div class="form-group">

@@ -1,26 +1,56 @@
 <style>
 :root{--green:#3d9e71;--green-dark:#2f7d59;--green-deep:#2a7352;--green-soft:#e0f1e8;--text:#172033;--muted:#8390a5;--line:#e7ecf3;--bg:#f5f7fb;--cream:#FBF6DC}
 *{box-sizing:border-box}
-html,body{margin:0}
-body{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;min-height:100vh;min-height:100dvh;display:flex;justify-content:center}
+html,body{margin:0;height:100%}
+body{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;height:100vh;height:100dvh;overflow:hidden;display:flex;justify-content:center}
 a{text-decoration:none;color:inherit}
 
-/* ===== HP (layar kecil): penuh satu layar ===== */
-.phone{position:relative;width:100%;min-height:100vh;min-height:100dvh;background:var(--bg);display:flex;flex-direction:column}
-.screen{flex:1;padding-bottom:24px}
-.phone .bottom-nav{position:sticky;bottom:0}
+/* ===== Kerangka: phone (tetap) > screen (kolom) > hero (tetap) + body (scroll) + bottom-nav (tetap) ===== */
+.phone{position:relative;width:100%;height:100vh;height:100dvh;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.screen{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.screen > .hero{flex:0 0 auto;position:relative;z-index:5}
+.screen > .body{
+  flex:1 1 auto;min-height:0;
+  overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  margin-top:0!important;padding-top:18px;padding-bottom:24px;
+  scrollbar-width:none;
+}
+.screen > .body::-webkit-scrollbar{width:0;height:0}
+/* Cadangan: halaman yang tidak punya .body, seluruh .screen yang scroll */
+.screen:not(:has(> .body)){overflow-y:auto;overflow-x:hidden;display:block;scrollbar-width:none}
+.screen:not(:has(> .body))::-webkit-scrollbar{width:0;height:0}
+.phone .bottom-nav{position:relative;flex:0 0 auto}
 
-/* ===== Laptop: bingkai HP seperti halaman login (lebar tetap, tinggi mengikuti isi) ===== */
+/* ===== Laptop: bingkai iPhone (isi 390x844, bezel hitam tebal) =====
+   Ukuran total 410x864. Kalau layar kurang tinggi, script di bawah
+   mengecilkan seluruh frame secara proporsional (zoom), bentuknya tetap. */
 @media(min-width:600px){
-  body{align-items:center;padding:32px 16px;background:radial-gradient(circle at 15% 20%,rgba(160,206,217,.45),transparent 45%),radial-gradient(circle at 85% 80%,rgba(240,223,135,.55),transparent 45%),var(--cream)}
-  .phone{width:390px;min-height:780px;border-radius:44px;box-shadow:0 30px 60px rgba(19,57,104,.20),0 0 0 1px rgba(19,57,104,.06)}
-  .phone::before{content:"";position:absolute;top:14px;left:50%;width:110px;height:30px;border-radius:20px;background:#0f1b2d;transform:translateX(-50%);z-index:60}
-  .hero{padding-top:58px!important;border-radius:44px 44px 32px 32px!important}
-  .phone .bottom-nav{border-radius:0 0 44px 44px}
+  body{align-items:center;padding:16px;background:radial-gradient(circle at 15% 20%,rgba(160,206,217,.45),transparent 45%),radial-gradient(circle at 85% 80%,rgba(240,223,135,.55),transparent 45%),var(--cream)}
+  .phone{
+    flex:0 0 auto;
+    width:410px;height:864px;
+    border:10px solid #0f1b2d;
+    border-radius:60px;
+    box-shadow:0 0 0 2px #c5cad3,0 0 0 3px #eef0f4,0 40px 80px rgba(19,57,104,.28);
+  }
+  /* Dynamic island */
+  .phone::before{content:"";position:absolute;top:11px;left:50%;width:118px;height:32px;border-radius:20px;background:#0f1b2d;transform:translateX(-50%);z-index:60}
+  /* Garis home indicator */
+  .phone::after{content:"";position:absolute;bottom:8px;left:50%;width:134px;height:5px;border-radius:3px;background:#0f1b2d;transform:translateX(-50%);z-index:60;pointer-events:none}
+  .hero{padding-top:58px!important}
+  .phone .bottom-nav{padding-bottom:24px!important}
+}
+
+/* Cetak: lepaskan semua batas tinggi supaya tidak terpotong */
+@media print{
+  html,body,.phone,.screen,.screen > .body{height:auto!important;overflow:visible!important;display:block!important}
+  .phone{width:auto!important;border:0!important;border-radius:0!important;box-shadow:none!important;zoom:1!important}
+  .phone::before,.phone::after{display:none!important}
 }
 
 /* Header hijau */
-.hero{background:linear-gradient(160deg,var(--green),var(--green-deep));color:#fff;padding:28px 20px 60px;border-radius:0 0 32px 32px}
+.hero{background:linear-gradient(160deg,var(--green),var(--green-deep));color:#fff;padding:28px 20px 30px;border-radius:0 0 32px 32px}
 .hero-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .hero small{display:block;font-size:11px;opacity:.9;margin-bottom:5px}
 .hero h1,.hero h2{margin:0;font-size:20px;font-weight:800;line-height:1.15}
@@ -35,9 +65,10 @@ a{text-decoration:none;color:inherit}
 .badge-n{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#dc2626;color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center}
 
 /* Isi */
-.body{padding:0 18px;margin-top:-34px;position:relative}
+.body{padding:0 18px;position:relative}
 .card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 6px 18px rgba(22,39,72,.06)}
 .sec{margin:22px 2px 12px;font-size:16px;font-weight:800}
+.sec:first-child{margin-top:4px}
 .btn{display:block;width:100%;padding:14px;border:0;border-radius:14px;font-weight:700;font-size:14px;font-family:inherit;text-align:center;cursor:pointer;transition:.2s}
 .btn-p{background:var(--green);color:#fff;box-shadow:0 8px 18px rgba(61,158,113,.3)}
 .btn-p:hover{background:var(--green-dark)}
@@ -64,3 +95,19 @@ a{text-decoration:none;color:inherit}
 .btns{display:flex;gap:10px;margin-top:18px}
 .btns .btn{flex:1}
 </style>
+
+<script>
+// Laptop: kecilkan seluruh frame HP secara proporsional kalau layar kurang tinggi.
+// Bentuk frame tetap (410x864), hanya skalanya yang berubah.
+(function () {
+    var TINGGI = 864 + 32; // tinggi frame + jarak atas-bawah
+    function sesuaikan() {
+        var hp = document.querySelector('.phone');
+        if (!hp) return;
+        if (window.innerWidth < 600) { hp.style.zoom = ''; return; }
+        hp.style.zoom = Math.min(1, window.innerHeight / TINGGI);
+    }
+    document.addEventListener('DOMContentLoaded', sesuaikan);
+    window.addEventListener('resize', sesuaikan);
+})();
+</script>

@@ -39,6 +39,9 @@
         .confirm{color:#fff;background:linear-gradient(135deg,var(--green),var(--green-deep));box-shadow:0 10px 22px rgba(61,158,113,.3)}
         .confirm:disabled{background:#999;box-shadow:none;cursor:not-allowed}
         .restart{color:#fff;background:var(--green-dark)}
+        .simulasi{color:var(--green-dark);background:#fff;border:1.5px dashed var(--green)}
+        .simulasi:disabled{opacity:.6;cursor:not-allowed}
+        .simulasi-note{margin:6px 0 0;text-align:center;font-size:11.5px;color:var(--muted)}
         .back{background:#fff;color:var(--text,#172033);border:1px solid var(--line)}
         .hidden{display:none}
     </style>
@@ -65,6 +68,14 @@
 
         <div class="body">
 
+            @if($errors->any())
+                <div class="status error" style="margin-bottom:16px">
+                    @foreach($errors->all() as $error)
+                        <div>{{ $error }}</div>
+                    @endforeach
+                </div>
+            @endif
+
             <div class="form-card">
                 <p class="info">Nomor Transaksi: {{ $transaksi->id_transaksi }}</p>
                 <div class="sheet-total">
@@ -76,6 +87,12 @@
             <div class="form-card">
                 <div id="reader"></div>
                 <div id="status" class="status">Mengaktifkan kamera...</div>
+
+                <!-- Tombol simulasi: bayar tanpa scan QR -->
+                <button type="button" id="simulasiButton" class="btn-aksi simulasi">
+                    ✅ Simulasi Sudah Bayar (Tanpa Scan)
+                </button>
+                <p class="simulasi-note">Khusus simulasi. Pembayaran dianggap berhasil tanpa memindai QR Code.</p>
 
                 <button type="button" id="restartButton" class="btn-aksi restart hidden">
                     Buka Kamera
@@ -110,7 +127,9 @@
     const statusElement = document.getElementById('status');
     const confirmButton = document.getElementById('confirmButton');
     const restartButton = document.getElementById('restartButton');
+    const simulasiButton = document.getElementById('simulasiButton');
     const scannedQrInput = document.getElementById('scannedQr');
+    const paymentForm = document.getElementById('paymentForm');
     let scanner = null;
     let scannerRunning = false;
     let validQrFound = false;
@@ -171,7 +190,29 @@
             restartButton.classList.remove('hidden');
         }
     }
+
+    // Simulasi: anggap QR sudah discan, lalu kirim form pembayaran
+    async function simulasiBayar() {
+        simulasiButton.disabled = true;
+        confirmButton.disabled = true;
+        validQrFound = true;
+        scannedQrInput.value = expectedQr;
+        showStatus('Memproses pembayaran simulasi...', 'success');
+
+        try {
+            if (scanner && scannerRunning) {
+                await scanner.stop();
+                scannerRunning = false;
+            }
+        } catch (e) {
+            console.error(e);
+        }
+
+        paymentForm.submit();
+    }
+
     restartButton.addEventListener('click', startScanner);
+    simulasiButton.addEventListener('click', simulasiBayar);
     startScanner();
 </script>
 </body>

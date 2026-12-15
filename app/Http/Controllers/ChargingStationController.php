@@ -22,10 +22,7 @@ class ChargingStationController extends Controller
             ->latest()
             ->get();
 
-        return view(
-            'operator.station.index',
-            compact('stations')
-        );
+        return view('operator.station.index', compact('stations'));
     }
 
     public function create(): View
@@ -35,61 +32,49 @@ class ChargingStationController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate($this->rules());
+        $validated = $request->validate($this->rules(), $this->messages());
 
         $operator = $this->currentOperator();
 
         // id_operator dicatat sebagai pembuat stasiun
-        ChargingStation::create($validated + [
+        $station = ChargingStation::create($validated + [
             'id_operator' => $operator->id_operator,
         ]);
 
         return redirect()
             ->route('operator.lokasi_stasiun')
-            ->with('success', 'Charging station berhasil ditambahkan.');
+            ->with('success', 'Charging station berhasil ditambahkan.')
+            ->with('sorot', $station->getKey());
     }
 
     public function show(ChargingStation $station): View
     {
-        $this->checkOwner($station);
-
         $station->load([
             'chargers.konektor',
             'tarifs',
             'keluhan',
         ]);
 
-        return view(
-            'operator.station.show',
-            compact('station')
-        );
+        return view('operator.station.show', compact('station'));
     }
 
     public function edit(ChargingStation $station): View
     {
-        $this->checkOwner($station);
-
-        return view(
-            'operator.station.edit',
-            compact('station')
-        );
+        return view('operator.station.edit', compact('station'));
     }
 
     public function update(Request $request, ChargingStation $station): RedirectResponse
     {
-        $this->checkOwner($station);
-
-        $station->update($request->validate($this->rules()));
+        $station->update($request->validate($this->rules(), $this->messages()));
 
         return redirect()
             ->route('operator.lokasi_stasiun')
-            ->with('success', 'Charging station berhasil diperbarui.');
+            ->with('success', 'Charging station berhasil diperbarui.')
+            ->with('sorot', $station->getKey());
     }
 
     public function destroy(ChargingStation $station): RedirectResponse
     {
-        $this->checkOwner($station);
-
         if ($station->chargers()->exists()) {
             return redirect()
                 ->route('operator.lokasi_stasiun')
@@ -132,9 +117,27 @@ class ChargingStationController extends Controller
         return [
             'nama_st'   => ['required', 'string', 'max:100'],
             'alamat'    => ['required', 'string'],
-            'latitude'  => ['required', 'numeric', 'between:-90,90'],
-            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            // Batas wilayah Indonesia
+            'latitude'  => ['required', 'numeric', 'between:-11,6'],
+            'longitude' => ['required', 'numeric', 'between:95,141'],
             'status'    => ['required', 'in:aktif,nonaktif,maintenance'],
+        ];
+    }
+
+    private function messages(): array
+    {
+        return [
+            'nama_st.required'   => 'Nama stasiun wajib diisi.',
+            'nama_st.max'        => 'Nama stasiun maksimal 100 karakter.',
+            'alamat.required'    => 'Alamat wajib diisi.',
+            'latitude.required'  => 'Latitude wajib diisi.',
+            'latitude.numeric'   => 'Latitude harus berupa angka.',
+            'latitude.between'   => 'Latitude harus di wilayah Indonesia, yaitu antara -11 dan 6.',
+            'longitude.required' => 'Longitude wajib diisi.',
+            'longitude.numeric'  => 'Longitude harus berupa angka.',
+            'longitude.between'  => 'Longitude harus di wilayah Indonesia, yaitu antara 95 dan 141.',
+            'status.required'    => 'Status wajib dipilih.',
+            'status.in'          => 'Status tidak valid.',
         ];
     }
 
@@ -156,15 +159,5 @@ class ChargingStationController extends Controller
         abort_unless($operator, 403, 'Data operator untuk akun ini tidak ditemukan.');
 
         return $operator;
-    }
-
-    private function checkOwner(ChargingStation $station): void
-    {
-        $operator = $this->currentOperator();
-
-        abort_unless(
-            (string) $station->id_operator === (string) $operator->id_operator,
-            403
-        );
     }
 }

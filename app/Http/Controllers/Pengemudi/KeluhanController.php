@@ -40,7 +40,9 @@ class KeluhanController extends Controller
             ->whereRaw('LOWER(status) = ?', ['aktif'])
             ->get();
 
-        // Daftar charger dan tipe konektor
+        // Charger beserta konektor.
+        // Status charger tidak difilter karena keluhan bisa ditujukan
+        // untuk charger yang rusak atau sedang diperbaiki.
         $chargers = DB::table('charger')
             ->join(
                 'charging_station',
@@ -48,7 +50,7 @@ class KeluhanController extends Controller
                 '=',
                 'charging_station.id_station'
             )
-            ->join(
+            ->leftJoin(
                 'tipe_konektor',
                 'charger.id_konektor',
                 '=',
@@ -60,9 +62,11 @@ class KeluhanController extends Controller
                 'charger.id_station',
                 'charger.kd_charger',
                 'charger.daya_maks',
+                'charger.status',
                 'tipe_konektor.nm_konektor as nama_konektor',
                 'tipe_konektor.jenis_charging'
             )
+            ->orderBy('charger.kd_charger')
             ->get();
 
         return view('pengemudi.keluhan.index', compact(
@@ -83,8 +87,11 @@ class KeluhanController extends Controller
             'isi_pengaduan' => 'required|string',
         ], [
             'id_station.required' => 'Lokasi stasiun harus dipilih.',
-            'id_charger.required' => 'Charger harus dipilih.',
+            'id_station.exists' => 'Lokasi stasiun tidak valid.',
+            'id_charger.required' => 'Jenis charger harus dipilih.',
+            'id_charger.exists' => 'Charger tidak valid.',
             'isi_pengaduan.required' => 'Isi keluhan harus diisi.',
+            'isi_pengaduan.string' => 'Isi keluhan harus berupa teks.',
         ]);
 
         // Memastikan charger sesuai dengan stasiun pilihan
@@ -113,6 +120,6 @@ class KeluhanController extends Controller
 
         return redirect()
             ->route('pengemudi.keluhan.index')
-            ->with('success', 'Keluhan berhasil dikirim kepada Operator.');
+            ->with('success', 'Keluhan berhasil dikirim kepada Operator. Pantau tanggapannya di menu Riwayat.');
     }
 }

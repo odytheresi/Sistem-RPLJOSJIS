@@ -97,18 +97,19 @@
 
                     <div class="field">
                         <label class="judul">Kapasitas Baterai (kWh)</label>
-                        <input type="number" name="kapasitas_baterai"
-                               value="{{ old('kapasitas_baterai') }}"
-                               min="0.01" max="999999.99" step="0.01"
-                               placeholder="Contoh: 58" required>
+                        <p class="help">Isi antara {{ config('ev.baterai_min', 1) }} sampai {{ config('ev.baterai_maks', 250) }} kWh.</p>
+                            <input type="number" name="kapasitas_baterai"
+                                value="{{ old('kapasitas_baterai') }}"
+                                min="{{ config('ev.baterai_min', 1) }}" max="{{ config('ev.baterai_maks', 250) }}" step="0.01"
+                                placeholder="Contoh: 58" required>
                         @error('kapasitas_baterai')
                             <div class="error">{{ $message }}</div>
                         @enderror
                     </div>
 
                     <div class="field" style="margin-bottom:0">
-                        <label class="judul">Tipe Konektor Kendaraan</label>
-                        <p class="help">Pilih tipe konektor yang didukung kendaraan kamu.</p>
+                       <label class="judul">Tipe Konektor Kendaraan <span style="color:#b42318">*</span></label>
+                        <p class="help">Wajib pilih minimal 1 dan maksimal {{ config('ev.konektor_maks', 2) }} tipe konektor yang didukung kendaraan kamu.</p>
                         @foreach ($tipeKonektors as $konektor)
                             <div class="connector-option">
                                 <input type="checkbox"
@@ -128,6 +129,8 @@
                         @error('tipe_konektor.*')
                             <div class="error">{{ $message }}</div>
                         @enderror
+                        <p class="konektor-info" id="infoKonektor"></p>
+                        <div class="field-error" id="pesanKonektor"></div>
                     </div>
                 </div>
 
@@ -143,5 +146,6 @@
         </div>
     </div>
 </div>
+@include('kendaraan._script-konektor')
 </body>
 </html>

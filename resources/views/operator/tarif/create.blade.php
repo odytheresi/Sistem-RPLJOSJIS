@@ -75,6 +75,7 @@
         font-family: inherit; background: #fff; color: var(--text); outline: none; transition: .2s; width: 100%;
     }
     .form-control:focus { border-color: var(--green); box-shadow: 0 0 0 3px #3d9e7122; }
+    .form-text { color: #98a2b3; font-size: 11px; }
     .form-actions { display: flex; gap: 10px; margin-top: 8px; }
 
     @media (max-width: 900px) {

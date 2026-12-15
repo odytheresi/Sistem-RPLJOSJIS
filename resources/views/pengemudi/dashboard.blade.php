@@ -130,6 +130,19 @@
                 <span class="go">›</span>
             </a>
 
+            <!-- KELUHAN (dipindah ke atas supaya terlihat tanpa scroll) -->
+            <div class="sec">Bantuan</div>
+            <a href="{{ route('pengemudi.keluhan.index') }}" class="card">
+                <div class="act-top">
+                    <div class="act-ic">📩</div>
+                    <div>
+                        <strong>Keluhan</strong>
+                        <span>Kirim keluhan atau minta bantuan Operator.</span>
+                    </div>
+                    <span class="go">›</span>
+                </div>
+            </a>
+
             <!-- TAGIHAN -->
             @if ($aktivitas && ($aktivitas->status_byr ?? null) === 'menunggu')
                 <a href="{{ route('pengemudi.riwayat.index') }}" class="alert">
@@ -168,19 +181,6 @@
                         </div>
                     </div>
                 @endif
-            </a>
-
-            <!-- KELUHAN -->
-            <div class="sec">Bantuan</div>
-            <a href="{{ route('pengemudi.keluhan.index') }}" class="card">
-                <div class="act-top">
-                    <div class="act-ic">📩</div>
-                    <div>
-                        <strong>Keluhan</strong>
-                        <span>Kirim keluhan atau minta bantuan Operator.</span>
-                    </div>
-                    <span class="go">›</span>
-                </div>
             </a>
 
         </div>

@@ -46,6 +46,7 @@
     .btn-danger { background: #dc2626; color: #fff; }
     .btn-danger:hover { background: #b91c1c; }
     .btn-sm { padding: 6px 11px; font-size: 11px; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; pointer-events: none; }
 
     /* ===== ALERT & NOTE ===== */
     .alert { padding: 12px 16px; border-radius: 12px; margin-bottom: 18px; font-size: 13px; }
@@ -151,6 +152,10 @@
     </aside>
 
     <main class="main">
+        @php
+            $punyaMaintenanceAktif = $keluhan->perbaikan->whereIn('status', ['dijadwalkan', 'proses'])->isNotEmpty();
+            $bisaDihapus = in_array($keluhan->status, ['selesai', 'ditolak'], true) && ! $punyaMaintenanceAktif;
+        @endphp
         <div class="topbar">
             <div>
                 <h2>Detail Keluhan Pengemudi
@@ -158,11 +163,27 @@
                 </h2>
                 <p>Informasi lengkap keluhan yang dikirimkan oleh pengemudi.</p>
             </div>
-            <a href="{{ route('operator.keluhan.index') }}" class="btn btn-light">← Kembali</a>
+            <div class="actions">
+                <a href="{{ route('operator.keluhan.index') }}" class="btn btn-light">← Kembali</a>
+                @if ($bisaDihapus)
+                    <form action="{{ route('operator.keluhan.destroy', $keluhan) }}" method="POST"
+                          data-confirm="Hapus keluhan #{{ $keluhan->id_keluhan }}? Tindakan ini tidak bisa dibatalkan.">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-danger">Hapus Keluhan</button>
+                    </form>
+                @else
+                    <button type="button" class="btn btn-danger" disabled
+                            title="Hanya keluhan selesai/ditolak tanpa maintenance aktif yang dapat dihapus.">Hapus Keluhan</button>
+                @endif
+            </div>
         </div>
 
         @if (session('success'))
             <div class="alert alert-success">{{ session('success') }}</div>
+        @endif
+        @if (session('error'))
+            <div class="alert alert-error">{{ session('error') }}</div>
         @endif
         @if ($errors->any())
             <div class="alert alert-error">
@@ -302,5 +323,16 @@
             ℹ️ <span>Informasi keluhan ini hanya dapat dilihat oleh operator yang mengelola stasiun terkait.</span>
         </div>
     </main>
+
+    <script>
+        // Konfirmasi sebelum menghapus data
+        document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                if (!confirm(form.dataset.confirm)) {
+                    event.preventDefault();
+                }
+            });
+        });
+    </script>
 </body>
 </html>

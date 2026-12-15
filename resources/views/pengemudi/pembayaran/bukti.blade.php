@@ -20,6 +20,7 @@
         .centang{width:56px;height:56px;margin:0 auto 10px;border-radius:50%;background:var(--green-soft);color:var(--green-dark);display:grid;place-items:center;font-size:30px;font-weight:800}
         .sukses h2{margin:0 0 4px;font-size:16px;color:var(--green-dark)}
         .sukses p{margin:0;color:var(--muted)}
+        .sukses .petunjuk{margin-top:8px;color:var(--green-dark)}
 
         .d-row{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13px}
         .d-row span:first-child{color:var(--muted)}
@@ -61,17 +62,18 @@
                     <div class="centang">✓</div>
                     <h2>PEMBAYARAN BERHASIL</h2>
                     <p>Bukti Transaksi Pembayaran</p>
+                    <p class="petunjuk">Status dan detail sesi charging dapat dilihat di menu <strong>Riwayat</strong>.</p>
                 </div>
 
                 <div class="d-row"><span>Nomor Transaksi</span><strong>TRX-{{ $transaksi->id_transaksi }}</strong></div>
                 <div class="d-row"><span>Nomor Sesi</span><strong>{{ $transaksi->id_sesi }}</strong></div>
                 <div class="d-row">
                     <span>Tanggal Pembayaran</span>
-                    <strong>{{ \Carbon\Carbon::parse($transaksi->wkt_byr)->format('d-m-Y H:i') }}</strong>
+                    <strong>{{ \Carbon\Carbon::parse($transaksi->wkt_byr)->translatedFormat('d F Y, H:i:s') }} WIB</strong>
                 </div>
                 <div class="d-row"><span>Metode Pembayaran</span><strong>{{ $transaksi->mtd_bayar }}</strong></div>
                 <div class="d-row">
-                    <span>Energi Target</span>
+                    <span>Energi Digunakan</span>
                     <strong>{{ number_format($transaksi->energi_pakai, 2, ',', '.') }} kWh</strong>
                 </div>
                 <div class="d-row"><span>Status Charging</span><strong>{{ ucfirst($transaksi->status_sesi ?? 'menunggu') }}</strong></div>
@@ -83,8 +85,17 @@
                 </div>
 
                 <div class="buttons">
-                    <a href="{{ route('pengemudi.charging.index') }}" class="btn-charging">
-                        ⚡ Kembali ke Mulai Charging
+                    @if (($transaksi->status_sesi ?? 'menunggu') === 'menunggu')
+                        <a href="{{ route('pengemudi.charging.index') }}" class="btn-charging">
+                            ⚡ Lanjut Charging
+                        </a>
+                    @else
+                        <a href="{{ route('pengemudi.charging.index') }}" class="btn-charging">
+                            ⚡ Kembali ke Menu Charging
+                        </a>
+                    @endif
+                    <a href="{{ route('pengemudi.riwayat.index') }}" class="btn-print">
+                        🕘 Lihat Riwayat Sesi
                     </a>
                     <a href="{{ route('pengemudi.pembayaran.bukti.pdf', $transaksi->id_transaksi) }}" class="btn-print">
                         📄 Cetak Bukti PDF
