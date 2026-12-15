@@ -37,9 +37,15 @@
     .btn:hover { background: var(--green-dark); transform: translateY(-2px); color: #fff; }
     .btn-light { background: #fff; color: var(--text); border-color: var(--line); }
     .btn-light:hover { background: #f1f5f9; color: var(--text); }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-danger:hover { background: #b91c1c; color: #fff; }
     .btn-sm { padding: 6px 11px; font-size: 11px; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; pointer-events: none; }
+    .actions { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
+    .actions form { margin: 0; }
     .alert { padding: 12px 16px; border-radius: 12px; margin-bottom: 18px; font-size: 13px; }
     .alert-success { background: #dcfce7; color: #166534; }
+    .alert-error { background: #fee2e2; color: #b91c1c; }
 
     /* ===== PANEL & TOOLBAR ===== */
     .dashboard-panel { background: white; border: 1px solid var(--line); border-radius: 15px; overflow: hidden; margin-bottom: 22px; }
@@ -133,6 +139,9 @@
         @if (session('success'))
             <div class="alert alert-success">{{ session('success') }}</div>
         @endif
+        @if (session('error'))
+            <div class="alert alert-error">{{ session('error') }}</div>
+        @endif
 
         <section class="dashboard-panel">
 
@@ -163,6 +172,10 @@
                     </thead>
                     <tbody>
                         @forelse ($keluhan as $item)
+                            @php
+                                $punyaMaintenanceAktif = $item->perbaikan->whereIn('status', ['dijadwalkan', 'proses'])->isNotEmpty();
+                                $bisaDihapus = in_array($item->status, ['selesai', 'ditolak'], true) && ! $punyaMaintenanceAktif;
+                            @endphp
                             <tr class="keluhan-row" data-status="{{ $item->status }}"
                                 data-search="{{ strtolower('#' . $item->id_keluhan . ' pengemudi ' . ($item->id_pengemudi ?? '') . ' ' . ($item->station->nama_st ?? '') . ' ' . $item->isi_keluhan . ' ' . $item->status) }}">
                                 <td class="wrap-text">
@@ -183,7 +196,20 @@
                                 </td>
                                 <td><span class="badge badge-{{ $item->status }}">{{ $item->status }}</span></td>
                                 <td>
-                                    <a href="{{ route('operator.keluhan.show', $item) }}" class="btn btn-light btn-sm">👁 Detail</a>
+                                    <div class="actions">
+                                        <a href="{{ route('operator.keluhan.show', $item) }}" class="btn btn-light btn-sm">👁 Detail</a>
+                                        @if ($bisaDihapus)
+                                            <form action="{{ route('operator.keluhan.destroy', $item) }}" method="POST"
+                                                  data-confirm="Hapus keluhan #{{ $item->id_keluhan }}?">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-danger btn-sm">Hapus</button>
+                                            </form>
+                                        @else
+                                            <button type="button" class="btn btn-danger btn-sm" disabled
+                                                    title="Hanya keluhan selesai/ditolak tanpa maintenance aktif yang dapat dihapus.">Hapus</button>
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                         @empty
@@ -234,6 +260,17 @@
             });
             input.addEventListener('input', apply);
         })();
+    </script>
+
+    <script>
+        // Konfirmasi sebelum menghapus data
+        document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                if (!confirm(form.dataset.confirm)) {
+                    event.preventDefault();
+                }
+            });
+        });
     </script>
 </body>
 </html>

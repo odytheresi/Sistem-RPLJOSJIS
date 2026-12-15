@@ -1,8 +1,9 @@
 <?php
+
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
@@ -22,6 +23,7 @@ class DatabaseSeeder extends Seeder
             DataStasiunSeeder::class,
             ChargerSeeder::class,
             TarifSeeder::class,
+            KeluhanPerbaikanSeeder::class,
         ]);
     }
 }

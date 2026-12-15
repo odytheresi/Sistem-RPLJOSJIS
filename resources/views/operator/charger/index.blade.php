@@ -260,7 +260,7 @@
                                         <a href="{{ route('operator.charger.edit', $c->id_charger) }}" class="btn btn-light btn-sm">Edit</a>
                                         @if ($c->status !== 'digunakan')
                                             <form action="{{ route('operator.charger.destroy', $c->id_charger) }}" method="POST"
-                                                  onsubmit="return confirm(@json('Hapus charger ' . $c->kd_charger . '?'))">
+                                                  data-confirm="Hapus charger {{ $c->kd_charger }}?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-danger btn-sm">Hapus</button>
@@ -284,6 +284,17 @@
             @endif
         </section>
     </main>
+
+    <script>
+        // Konfirmasi sebelum menghapus data
+        document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+            form.addEventListener('submit', function (event) {
+                if (!confirm(form.dataset.confirm)) {
+                    event.preventDefault();
+                }
+            });
+        });
+    </script>
 
     <script>
         // Pencarian cepat pada data yang sedang ditampilkan (tidak mengubah filter server)

@@ -3,12 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Charger;
-use Illuminate\Support\Facades\DB;
 use App\Models\Operator;
 use App\Models\Tarif;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class TarifController extends Controller
@@ -19,7 +19,7 @@ class TarifController extends Controller
             ? Operator::where('id_user', auth()->user()->id_user)->first()
             : null;
 
-        if (!$op) {
+        if (! $op) {
             throw new HttpResponseException(redirect('/login'));
         }
 
@@ -35,9 +35,16 @@ class TarifController extends Controller
     private function rules(): array
     {
         return [
-            'id_charger'    => ['required', 'integer'],
-            'harga_per_kWh' => ['required', 'numeric', 'min:0'],
+            'id_charger' => ['required', 'integer'],
+            'harga_per_kWh' => ['required', 'numeric', 'min:0', 'max:'.config('ev.max_harga_per_kwh')],
             'berlaku_mulai' => ['required', 'date'],
+        ];
+    }
+
+    private function messages(): array
+    {
+        return [
+            'harga_per_kWh.max' => 'Harga per kWh maksimal Rp '.number_format((float) config('ev.max_harga_per_kwh'), 0, ',', '.').'.',
         ];
     }
 
@@ -63,12 +70,12 @@ class TarifController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $op = $this->currentOperator();
-        $data = $request->validate($this->rules());
+        $data = $request->validate($this->rules(), $this->messages());
 
         $charger = $this->ownedChargers($op)->where('id_charger', $data['id_charger'])->firstOrFail();
 
         Tarif::create([
-            'id_charger'    => $charger->id_charger,
+            'id_charger' => $charger->id_charger,
             'harga_per_kWh' => $data['harga_per_kWh'],
             'berlaku_mulai' => $data['berlaku_mulai'],
         ]);
@@ -91,12 +98,12 @@ class TarifController extends Controller
         $op = $this->currentOperator();
         $this->checkOwner($tarif, $op);
 
-        $data = $request->validate($this->rules());
+        $data = $request->validate($this->rules(), $this->messages());
 
         $charger = $this->ownedChargers($op)->where('id_charger', $data['id_charger'])->firstOrFail();
 
         $payload = [
-            'id_charger'    => $charger->id_charger,
+            'id_charger' => $charger->id_charger,
             'harga_per_kWh' => $data['harga_per_kWh'],
             'berlaku_mulai' => $data['berlaku_mulai'],
         ];

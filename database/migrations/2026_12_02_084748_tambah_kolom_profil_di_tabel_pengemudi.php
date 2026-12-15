@@ -8,27 +8,52 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // 1. Ganti nama kolom dulu (dipisah supaya urutannya pasti)
-        Schema::table('pengemudi', function (Blueprint $table) {
-            $table->renameColumn('user_id', 'id_user');
-        });
+        // 1. Database lama memakai user_id, database baru sudah id_user.
+        //    Rename hanya kalau kolom lamanya benar-benar ada.
+        if (Schema::hasColumn('pengemudi', 'user_id') && ! Schema::hasColumn('pengemudi', 'id_user')) {
+            Schema::table('pengemudi', function (Blueprint $table) {
+                $table->renameColumn('user_id', 'id_user');
+            });
+        }
 
-        // 2. Baru tambah kolom profil
-        Schema::table('pengemudi', function (Blueprint $table) {
-            $table->string('nama_pengemudi', 100)->default('')->after('id_user');
-            $table->string('no_hp', 20)->nullable()->after('nama_pengemudi');
-            $table->string('no_sim', 30)->nullable()->change();
-        });
+        // 2. Tambah kolom profil yang belum ada.
+        if (! Schema::hasColumn('pengemudi', 'nama_pengemudi')) {
+            Schema::table('pengemudi', function (Blueprint $table) {
+                $table->string('nama_pengemudi', 100)->default('')->after('id_user');
+            });
+        }
+
+        if (! Schema::hasColumn('pengemudi', 'no_hp')) {
+            Schema::table('pengemudi', function (Blueprint $table) {
+                $table->string('no_hp', 20)->nullable()->after('nama_pengemudi');
+            });
+        }
+
+        if (! Schema::hasColumn('pengemudi', 'no_sim')) {
+            Schema::table('pengemudi', function (Blueprint $table) {
+                $table->string('no_sim', 30)->nullable();
+            });
+        }
     }
 
     public function down(): void
     {
-        Schema::table('pengemudi', function (Blueprint $table) {
-            $table->dropColumn(['nama_pengemudi', 'no_hp']);
-        });
+        if (Schema::hasColumn('pengemudi', 'nama_pengemudi')) {
+            Schema::table('pengemudi', function (Blueprint $table) {
+                $table->dropColumn('nama_pengemudi');
+            });
+        }
 
-        Schema::table('pengemudi', function (Blueprint $table) {
-            $table->renameColumn('id_user', 'user_id');
-        });
+        if (Schema::hasColumn('pengemudi', 'no_hp')) {
+            Schema::table('pengemudi', function (Blueprint $table) {
+                $table->dropColumn('no_hp');
+            });
+        }
+
+        if (Schema::hasColumn('pengemudi', 'id_user') && ! Schema::hasColumn('pengemudi', 'user_id')) {
+            Schema::table('pengemudi', function (Blueprint $table) {
+                $table->renameColumn('id_user', 'user_id');
+            });
+        }
     }
 };

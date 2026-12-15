@@ -20,10 +20,10 @@ class PerbaikanController extends Controller
         $perbaikan = Perbaikan::with([
             'charger.station',
             'charger.konektor',
-            'keluhan'
+            'keluhan',
         ])
-        ->latest('tgl_jadwal')
-        ->get();
+            ->latest('tgl_jadwal')
+            ->get();
 
         return view(
             'operator.perbaikan.index',
@@ -39,9 +39,9 @@ class PerbaikanController extends Controller
 
         $keluhan = Keluhan::whereIn('status', [
             'menunggu',
-            'diproses'
+            'diproses',
         ])
-        ->get();
+            ->get();
 
         return view(
             'operator.perbaikan.create',
@@ -59,28 +59,28 @@ class PerbaikanController extends Controller
         $validated = $request->validate([
             'id_charger' => [
                 'required',
-                'integer'
+                'integer',
             ],
             'id_keluhan' => [
                 'nullable',
-                'integer'
+                'integer',
             ],
             'tgl_jadwal' => [
                 'required',
-                'date'
+                'date',
             ],
             'jenis_maintenance' => [
                 'required',
                 'string',
-                'max:100'
+                'max:100',
             ],
             'keterangan' => [
                 'nullable',
-                'string'
+                'string',
             ],
             'status' => [
                 'required',
-                'in:dijadwalkan,proses,selesai,dibatalkan'
+                'in:dijadwalkan,proses,selesai,dibatalkan',
             ],
         ]);
 
@@ -88,36 +88,36 @@ class PerbaikanController extends Controller
             $validated['id_charger']
         );
 
-        if (!empty($validated['id_keluhan'])) {
+        if (! empty($validated['id_keluhan'])) {
             Keluhan::where(
                 'id_keluhan',
                 $validated['id_keluhan']
             )
-            ->where(
-                'id_station',
-                $charger->id_station
-            )
-            ->firstOrFail();
+                ->where(
+                    'id_station',
+                    $charger->id_station
+                )
+                ->firstOrFail();
         }
 
         $perbaikan = Perbaikan::create($validated);
 
         if (in_array($perbaikan->status, [
             'dijadwalkan',
-            'proses'
+            'proses',
         ])) {
             $charger->update([
-                'status' => 'perbaikan'
+                'status' => 'perbaikan',
             ]);
         }
 
         if ($perbaikan->status === 'selesai') {
             $charger->update([
-                'status' => 'tersedia'
+                'status' => 'tersedia',
             ]);
 
             $perbaikan->update([
-                'tgl_selesai' => now()
+                'tgl_selesai' => now(),
             ]);
         }
 
@@ -138,7 +138,7 @@ class PerbaikanController extends Controller
         $perbaikan->load([
             'charger.station',
             'charger.konektor',
-            'keluhan.station'
+            'keluhan.station',
         ]);
 
         return view(
@@ -177,32 +177,32 @@ class PerbaikanController extends Controller
         $validated = $request->validate([
             'id_charger' => [
                 'required',
-                'integer'
+                'integer',
             ],
             'id_keluhan' => [
                 'nullable',
-                'integer'
+                'integer',
             ],
             'tgl_jadwal' => [
                 'required',
-                'date'
+                'date',
             ],
             'jenis_maintenance' => [
                 'required',
                 'string',
-                'max:100'
+                'max:100',
             ],
             'keterangan' => [
                 'nullable',
-                'string'
+                'string',
             ],
             'status' => [
                 'required',
-                'in:dijadwalkan,proses,selesai,dibatalkan'
+                'in:dijadwalkan,proses,selesai,dibatalkan',
             ],
             'tgl_selesai' => [
                 'nullable',
-                'date'
+                'date',
             ],
         ]);
 
@@ -212,27 +212,23 @@ class PerbaikanController extends Controller
 
         $perbaikan->update([
             'id_charger' => $charger->id_charger,
-            'id_keluhan' =>
-                $validated['id_keluhan'] ?? null,
+            'id_keluhan' => $validated['id_keluhan'] ?? null,
             'tgl_jadwal' => $validated['tgl_jadwal'],
-            'jenis_maintenance' =>
-                $validated['jenis_maintenance'],
-            'keterangan' =>
-                $validated['keterangan'] ?? null,
+            'jenis_maintenance' => $validated['jenis_maintenance'],
+            'keterangan' => $validated['keterangan'] ?? null,
             'status' => $validated['status'],
-            'tgl_selesai' =>
-                $validated['tgl_selesai'] ?? null,
+            'tgl_selesai' => $validated['tgl_selesai'] ?? null,
         ]);
 
         if ($validated['status'] === 'selesai') {
 
             $charger->update([
-                'status' => 'tersedia'
+                'status' => 'tersedia',
             ]);
 
-            if (!$perbaikan->tgl_selesai) {
+            if (! $perbaikan->tgl_selesai) {
                 $perbaikan->update([
-                    'tgl_selesai' => now()
+                    'tgl_selesai' => now(),
                 ]);
             }
 
@@ -244,7 +240,7 @@ class PerbaikanController extends Controller
         ) {
 
             $charger->update([
-                'status' => 'perbaikan'
+                'status' => 'perbaikan',
             ]);
         }
 
@@ -261,6 +257,13 @@ class PerbaikanController extends Controller
     ): RedirectResponse {
 
         $this->currentOperator();
+
+        if (! in_array($perbaikan->status, ['selesai', 'dibatalkan'], true)) {
+            return back()->with(
+                'error',
+                'Maintenance yang masih dijadwalkan atau dalam proses tidak dapat dihapus. Ubah statusnya menjadi selesai atau dibatalkan terlebih dahulu.'
+            );
+        }
 
         $perbaikan->delete();
 
@@ -279,7 +282,7 @@ class PerbaikanController extends Controller
     {
         $operator = Operator::where('id_user', auth()->user()->id_user)->first();
 
-        if (!$operator) {
+        if (! $operator) {
             throw new HttpResponseException(
                 redirect('/login')->withErrors([
                     'login' => 'Silakan login sebagai operator terlebih dahulu.',
@@ -301,6 +304,6 @@ class PerbaikanController extends Controller
             'id_charger',
             $chargerId
         )
-        ->firstOrFail();
+            ->firstOrFail();
     }
 }

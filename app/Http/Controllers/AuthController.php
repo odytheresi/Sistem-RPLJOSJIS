@@ -30,10 +30,10 @@ class AuthController extends Controller
     private function urlByRole(User $user): ?string
     {
         return match ($user->role?->nma_role) {
-            'admin'     => '/admin/dashboard',
-            'operator'  => route('operator.dashboard', [], false),
+            'admin' => '/admin/dashboard',
+            'operator' => route('operator.dashboard', [], false),
             'pengemudi' => route('pengemudi.dashboard'),
-            default     => null,
+            default => null,
         };
     }
 
@@ -71,7 +71,7 @@ class AuthController extends Controller
     {
         $data = $request->validate([
             'identifier' => 'required|string',
-            'password'   => 'required|string',
+            'password' => 'required|string',
         ]);
 
         $user = User::with(['role.hakAkses', 'admin'])
@@ -100,7 +100,7 @@ class AuthController extends Controller
 
             Audit_Log::catat(
                 'login_gagal',
-                'Login gagal: ' . $data['identifier'],
+                'Login gagal: '.$data['identifier'],
                 'User',
                 $user ? (string) $user->id_user : null,
                 $user?->id_user
@@ -130,6 +130,7 @@ class AuthController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+        $request->session()->put('sesi_terakhir_web_'.$user->getAuthIdentifier(), now()->timestamp);
 
         Audit_Log::catat('login', null, 'User', (string) $user->id_user, $user->id_user);
 
@@ -145,8 +146,8 @@ class AuthController extends Controller
         }
 
         return response()->json([
-            'token'    => $token,
-            'user'     => $user,
+            'token' => $token,
+            'user' => $user,
             'redirect' => $redirect,
         ]);
     }
