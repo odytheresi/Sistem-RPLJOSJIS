@@ -26,18 +26,27 @@
     .legend-row:last-child { border-bottom: 0; }
     .legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 8px; }
 
-    .ops-row { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid #f0f2f6; }
-    .ops-row:last-child { border-bottom: 0; }
+    /* Ringkasan operasional: 3 item berjajar */
+    .ops-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .ops-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
     .ops-row .ops-label { font-size: 12px; color: #77849a; font-weight: 600; }
     .ops-row .ops-value { font-size: 20px; font-weight: 800; letter-spacing: -.5px; }
+    @media (max-width: 767.98px) { .ops-grid { grid-template-columns: 1fr; } }
 </style>
 @endsection
 
 @section('content')
 <div class="row g-4 mb-4">
-    <!-- Kiri: 4 kartu utama (2x2) -->
+    <!-- Kiri: Ringkasan Operasional (atas) + 4 kartu utama (bawah) -->
     <div class="col-12 col-xl-8">
-        <div class="row g-4 h-100" id="kartuUtama"></div>
+        <div class="card mb-4">
+            <div class="card-header fw-bold">Ringkasan Operasional</div>
+            <div class="card-body">
+                <div class="ops-grid" id="ringkasanOps"></div>
+            </div>
+        </div>
+
+        <div class="row g-4" id="kartuUtama"></div>
     </div>
 
     <!-- Kanan: donut role -->
@@ -54,20 +63,12 @@
     </div>
 </div>
 
+<!-- Aktivitas terbaru (lebar penuh) -->
 <div class="row g-4">
-    <!-- Kiri: aktivitas terbaru -->
-    <div class="col-12 col-xl-8">
+    <div class="col-12">
         <div class="card h-100">
             <div class="card-header fw-bold">Aktivitas Terbaru</div>
             <div class="card-body table-responsive" id="logTerbaru"></div>
-        </div>
-    </div>
-
-    <!-- Kanan: ringkasan operasional -->
-    <div class="col-12 col-xl-4">
-        <div class="card h-100">
-            <div class="card-header fw-bold">Ringkasan Operasional</div>
-            <div class="card-body py-2" id="ringkasanOps"></div>
         </div>
     </div>
 </div>
@@ -90,7 +91,7 @@ boot(async () => {
     ];
 
     $('kartuUtama').innerHTML = utama.map(([judul, nilai, ikon, ic, hl]) => `
-        <div class="col-12 col-sm-6">
+        <div class="col-6 col-md-3">
             <div class="card stat-card h-100 ${hl ? 'hl' : ''}">
                 <div class="card-body d-flex align-items-start gap-3">
                     <div class="stat-icon ${ic}"><i class="bi ${ikon}"></i></div>

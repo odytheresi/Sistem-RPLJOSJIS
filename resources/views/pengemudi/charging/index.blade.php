@@ -110,6 +110,11 @@
                     <h3>Total Biaya</h3>
                     <div class="price">Rp{{ number_format($receipt['total_bayar'], 0, ',', '.') }}</div>
                     <p class="info">Biaya dihitung berdasarkan energi yang digunakan dikalikan tarif listrik per kWh.</p>
+                    <p class="info" style="margin-top:10px">Status dan detail sesi ini dapat dilihat di menu <strong>Riwayat</strong>.</p>
+                    <a href="{{ route('pengemudi.riwayat.index') }}" class="btn-mulai"
+                       style="display:block;text-align:center;margin-top:12px;text-decoration:none">
+                        🕘 Lihat Riwayat Sesi
+                    </a>
                 </div>
             @endif
 
@@ -209,6 +214,7 @@
                         @foreach ($kendaraans as $kendaraan)
                             <div class="pilihan-card kendaraan"
                                  data-id="{{ $kendaraan->id_kendaraan }}"
+                                 data-kapasitas="{{ $kendaraan->kapasitas_baterai }}"
                                  data-konektor="{{ $konektorMilik->get($kendaraan->id_kendaraan, collect())->pluck('id_konektor')->implode(',') }}"
                                  onclick="pilihKendaraan(this, '{{ $kendaraan->id_kendaraan }}')">
                                 <h3>{{ $kendaraan->merk }} {{ $kendaraan->model }}</h3>
@@ -273,7 +279,7 @@
                             <input type="number" name="energi_pakai" id="energi_pakai"
                                    step="0.01" min="0.01" placeholder="Contoh: 20"
                                    value="{{ old('energi_pakai', $sesiMenungguBayar->energi_pakai ?? '') }}" required>
-                            <p class="info">Masukkan target energi sebelum memulai charging.</p>
+                            <p class="info" id="infoMaksEnergi">Pilih kendaraan terlebih dahulu. Jumlah kWh tidak boleh melebihi kapasitas baterai.</p>
                         </div>
                         <div class="estimasi-grid">
                             <div class="estimasi-item">
@@ -365,6 +371,7 @@
         element.classList.add('terpilih');
         document.getElementById('id_kendaraan').value = id;
         kendaraanDipilih = true;
+        perbaruiBatasEnergi();
 
         // Ganti kendaraan = pilihan stasiun dan charger diulang
         stasiunDipilih = null;
@@ -537,8 +544,52 @@
             }
         }
     }
+        // ---------- Batas kWh = kapasitas baterai kendaraan ----------
+    function kapasitasDipilih() {
+        const kartu = document.querySelector('.pilihan-card.kendaraan.terpilih');
+        return kartu ? (parseFloat(kartu.dataset.kapasitas) || 0) : 0;
+    }
+
+    function validasiEnergi() {
+        if (!inputEnergi) return true;
+        const nilai = parseFloat(inputEnergi.value);
+        const maks = kapasitasDipilih();
+        let pesan = '';
+
+        if (inputEnergi.value === '' || isNaN(nilai)) {
+            pesan = 'Jumlah kWh wajib diisi.';
+        } else if (nilai < 0.01) {
+            pesan = 'Jumlah kWh minimal 0,01 kWh.';
+        } else if (Math.abs(nilai * 100 - Math.round(nilai * 100)) > 1e-6) {
+            pesan = 'Jumlah kWh maksimal 2 angka di belakang koma.';
+        } else if (maks > 0 && nilai > maks) {
+            pesan = 'Jumlah kWh melebihi kapasitas baterai kendaraan. Maksimal '
+                + maks.toLocaleString('id-ID') + ' kWh.';
+        }
+
+        inputEnergi.setCustomValidity(pesan);
+        return pesan === '';
+    }
+
+    function perbaruiBatasEnergi() {
+        if (!inputEnergi) return;
+        const maks = kapasitasDipilih();
+        const info = document.getElementById('infoMaksEnergi');
+        if (maks > 0) {
+            inputEnergi.max = maks;
+            if (info) info.textContent = 'Maksimal ' + maks.toLocaleString('id-ID')
+                + ' kWh (kapasitas baterai kendaraan).';
+        } else {
+            inputEnergi.removeAttribute('max');
+        }
+        validasiEnergi();
+    }
+
     if (inputEnergi) {
-        inputEnergi.addEventListener('input', hitungEstimasi);
+        inputEnergi.addEventListener('input', function () {
+            validasiEnergi();
+            hitungEstimasi();
+        });
     }
 
     // ---------- Validasi form ----------
@@ -574,6 +625,7 @@
         }
 
         hitungEstimasi();
+        perbaruiBatasEnergi();
         cariLokasi();
     });
 

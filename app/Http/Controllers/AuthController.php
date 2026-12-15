@@ -55,13 +55,24 @@ class AuthController extends Controller
             ->withErrors(['identifier' => 'Role akun Anda tidak dikenali. Hubungi admin.']);
     }
 
-    private function gagal(Request $request, string $pesan, int $status = 422)
+    /**
+     * Kirim pesan gagal.
+     * $kolom = kotak input yang bermasalah (dipakai respons JSON).
+     * Untuk form biasa, pesan tetap dikirim lewat key 'identifier'
+     * supaya tampil di view login yang sudah ada.
+     */
+    private function gagal(Request $request, string $pesan, int $status = 422, array $kolom = ['identifier'])
     {
         if ($request->expectsJson()) {
-            return response()->json(['message' => $pesan], $status);
+            $errors = [];
+            foreach ($kolom as $k) {
+                $errors[$k] = [$pesan];
+            }
+
+            return response()->json(['message' => $pesan, 'errors' => $errors], $status);
         }
 
-        return back()->withErrors(['identifier' => $pesan])->withInput();
+        return back()->withErrors(['identifier' => $pesan])->withInput($request->only('identifier'));
     }
 
     /* =========================================================
@@ -72,6 +83,11 @@ class AuthController extends Controller
         $data = $request->validate([
             'identifier' => 'required|string',
             'password'   => 'required|string',
+        ], [
+            'identifier.required' => 'Identifier wajib diisi.',
+            'identifier.string'   => 'Identifier tidak valid.',
+            'password.required'   => 'Password wajib diisi.',
+            'password.string'     => 'Password tidak valid.',
         ]);
 
         $user = User::with(['role.hakAkses', 'admin'])
@@ -80,43 +96,49 @@ class AuthController extends Controller
 
         // 1. Akun sedang terkunci
         if ($user && $user->locked_until && now()->lt($user->locked_until)) {
-            $sisa = (int) ceil(now()->diffInMinutes($user->locked_until, false));
+            $sisa = max(1, (int) ceil(now()->diffInMinutes($user->locked_until, false)));
             Audit_Log::catat('login_gagal', 'Akun terkunci', 'User', (string) $user->id_user, $user->id_user);
 
-            return $this->gagal($request, "Akun terkunci. Coba lagi dalam {$sisa} menit.", 423);
+            return $this->gagal($request, "Akun terkunci karena terlalu banyak percobaan. Coba lagi dalam {$sisa} menit.", 423, ['identifier', 'password']);
         }
 
-        // 2. Password salah atau user tidak ada
-        if (! $user || ! Hash::check($data['password'], $user->password)) {
-            if ($user) {
-                $user->failed_login++;
+        // 2. Identifier tidak ditemukan
+        if (! $user) {
+            Audit_Log::catat('login_gagal', 'Login gagal: ' . $data['identifier'], 'User', null, null);
 
-                if ($user->failed_login >= config('ev.max_login_gagal')) {
-                    $user->locked_until = now()->addMinutes(config('ev.kunci_menit'));
-                    $user->failed_login = 0;
-                }
-                $user->save();
+            return $this->gagal($request, 'Identifier tidak terdaftar.', 401, ['identifier']);
+        }
+
+        // 3. Identifier benar, password salah
+        if (! Hash::check($data['password'], $user->password)) {
+            $user->failed_login++;
+            $maks = (int) config('ev.max_login_gagal');
+            $pesan = 'Password salah.';
+
+            if ($maks > 0 && $user->failed_login >= $maks) {
+                $menit = (int) config('ev.kunci_menit');
+                $user->locked_until = now()->addMinutes($menit);
+                $user->failed_login = 0;
+                $pesan = "Password salah. Akun dikunci selama {$menit} menit.";
+            } elseif ($maks > 0) {
+                $sisaPercobaan = $maks - $user->failed_login;
+                $pesan = "Password salah. Sisa percobaan: {$sisaPercobaan}.";
             }
+            $user->save();
 
-            Audit_Log::catat(
-                'login_gagal',
-                'Login gagal: ' . $data['identifier'],
-                'User',
-                $user ? (string) $user->id_user : null,
-                $user?->id_user
-            );
+            Audit_Log::catat('login_gagal', 'Login gagal: ' . $data['identifier'], 'User', (string) $user->id_user, $user->id_user);
 
-            return $this->gagal($request, 'Identifier atau password salah.', 401);
+            return $this->gagal($request, $pesan, 401, ['password']);
         }
 
-        // 3. Akun atau role nonaktif
+        // 4. Akun atau role nonaktif
         if ($user->status !== 'aktif' || $user->role?->status !== 'aktif') {
             Audit_Log::catat('login_gagal', 'Akun nonaktif', 'User', (string) $user->id_user, $user->id_user);
 
             return $this->gagal($request, 'Akun Anda dinonaktifkan. Hubungi admin.', 403);
         }
 
-        // 4. Role harus dikenal sebelum login diproses
+        // 5. Role harus dikenal sebelum login diproses
         $redirect = $this->urlByRole($user);
 
         if (! $redirect) {
@@ -125,7 +147,7 @@ class AuthController extends Controller
             return $this->gagal($request, 'Role akun Anda tidak dikenali. Hubungi admin.', 403);
         }
 
-        // 5. Berhasil
+        // 6. Berhasil
         $user->forceFill(['failed_login' => 0, 'locked_until' => null])->save();
 
         Auth::login($user);

@@ -9,6 +9,8 @@
     {{-- Leaflet Map --}}
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <style>
+        .phone > :not(.screen) a[href*="profile"]{display:none !important}
+
         .phone *{box-sizing:border-box}
         .phone .hero{height:auto !important;min-height:0 !important;padding-bottom:22px !important}
         .phone .body{margin-top:0 !important;padding-top:16px !important}
@@ -24,6 +26,9 @@
         .notice{background:var(--green-soft);color:var(--green-dark)}
         .error-box{background:#ffe4df;color:#b42318}
 
+        .btn-riwayat{display:block;margin-bottom:16px;padding:13px;border-radius:16px;text-align:center;font-size:14px;font-weight:700;color:var(--green-dark);background:#fff;border:1.5px solid var(--green)}
+        .btn-riwayat:hover{background:var(--green-soft)}
+
         .form-card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 4px 14px rgba(22,39,72,.05)}
         .form-group{margin-bottom:16px}
         .form-group:last-child{margin-bottom:0}
@@ -33,6 +38,7 @@
         .form-group select:disabled{background:#f3f6f4;color:var(--muted)}
         .form-group textarea{resize:vertical;min-height:120px}
         .alert-error{color:#b42318;font-size:12.5px;margin-top:6px}
+        .hint{margin-top:6px;font-size:12px;color:var(--muted)}
 
         #map{position:relative;z-index:0;isolation:isolate;height:260px;width:100%;border-radius:18px;overflow:hidden;border:1px solid var(--line)}
         .leaflet-container{z-index:0;font:inherit}
@@ -50,7 +56,7 @@
         <div class="hero">
             <div class="hero-top">
                 <div class="top-row">
-                    <a href="javascript:history.back()" class="back-btn" title="Kembali" aria-label="Kembali">
+                    <a href="{{ route('pengemudi.dashboard') }}" class="back-btn" title="Kembali" aria-label="Kembali">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
                     </a>
                     <div>
@@ -69,9 +75,16 @@
             @endif
             @if($errors->any())
                 <div class="error-box">
-                    Terdapat kesalahan pada pengisian form. Silakan periksa kembali.
+                    @foreach($errors->all() as $error)
+                        <div>{{ $error }}</div>
+                    @endforeach
                 </div>
             @endif
+
+            {{-- Tombol ke Riwayat Keluhan --}}
+            <a href="{{ route('pengemudi.riwayat.index') }}#keluhan" class="btn-riwayat">
+                📋 Lihat Riwayat Keluhan
+            </a>
 
             <form action="{{ route('pengemudi.keluhan.store') }}" method="POST">
                 @csrf
@@ -114,6 +127,7 @@
                         <select name="id_charger" id="id_charger" required disabled>
                             <option value="">-- Pilih Jenis Charger --</option>
                         </select>
+                        <div class="hint" id="infoCharger">Pilih stasiun terlebih dahulu.</div>
                         @error('id_charger')
                             <div class="alert-error">{{ $message }}</div>
                         @enderror
@@ -139,6 +153,8 @@
 
         </div>
     </div>
+
+    @include('pengemudi.partials.bottom-nav')
 </div>
 
 {{-- Leaflet JS (harus dimuat sebelum script di bawah) --}}
@@ -146,6 +162,7 @@
 <script>
     const stations = @json($stations);
     const chargers = @json($chargers);
+    const chargerLama = @json(old('id_charger'));
 
     const map = L.map('map').setView([-7.5661230, 110.8234560], 13);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -260,11 +277,18 @@
         filterCharger();
     }
 
+    function kapital(teks) {
+        teks = String(teks ?? '');
+        return teks.charAt(0).toUpperCase() + teks.slice(1);
+    }
+
     // Mengisi dropdown charger berdasarkan stasiun
     function filterCharger() {
         const dropdownCharger = document.getElementById('id_charger');
+        const info = document.getElementById('infoCharger');
         if (!dropdownCharger || !dropdownStasiun) return;
         const idStasiun = dropdownStasiun.value;
+        const pilihanSebelumnya = dropdownCharger.value || chargerLama;
 
         // Mengosongkan pilihan charger sebelumnya
         dropdownCharger.innerHTML =
@@ -273,6 +297,7 @@
         // Jika stasiun belum dipilih
         if (!idStasiun) {
             dropdownCharger.disabled = true;
+            info.textContent = 'Pilih stasiun terlebih dahulu.';
             return;
         }
 
@@ -281,32 +306,40 @@
             String(charger.id_station) === String(idStasiun)
         );
 
-        // Jika charger tidak tersedia
+        // Jika stasiun belum punya charger terdaftar
         if (chargerSesuai.length === 0) {
             dropdownCharger.innerHTML =
-                '<option value="">-- Charger Tidak Tersedia --</option>';
+                '<option value="">-- Belum ada charger di stasiun ini --</option>';
             dropdownCharger.disabled = true;
+            info.textContent = 'Stasiun ini belum memiliki charger terdaftar.';
             return;
         }
 
-        // Menampilkan charger yang tersedia
+        // Menampilkan semua charger beserta statusnya
         chargerSesuai.forEach(charger => {
             const option = document.createElement('option');
             option.value = charger.id_charger;
+
+            const konektor = charger.nm_konektor || 'Konektor tidak diketahui';
+            const jenis = charger.jenis_charging ? charger.jenis_charging + ', ' : '';
+            const daya = charger.daya_maks ? charger.daya_maks + ' kW' : '-';
+
             option.textContent =
-                charger.kd_charger +
-                ' - ' +
-                charger.nama_konektor +
-                ' (' +
-                charger.jenis_charging +
-                ', ' +
-                charger.daya_maks +
-                ' kW)';
+                charger.kd_charger + ' - ' + konektor +
+                ' (' + jenis + daya + ') • ' + kapital(charger.status);
+
             dropdownCharger.appendChild(option);
         });
 
+        // Mempertahankan pilihan sebelumnya (mis. setelah error validasi)
+        if (pilihanSebelumnya &&
+            chargerSesuai.some(c => String(c.id_charger) === String(pilihanSebelumnya))) {
+            dropdownCharger.value = pilihanSebelumnya;
+        }
+
         // Mengaktifkan dropdown charger
         dropdownCharger.disabled = false;
+        info.textContent = chargerSesuai.length + ' charger terdaftar di stasiun ini.';
     }
 
     // Event ketika stasiun dipilih
