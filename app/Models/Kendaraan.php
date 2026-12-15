@@ -8,29 +8,28 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Kendaraan extends Model
 {
-    protected $table = 'kendaraan';
+    protected $table = 'kendaraans';
     protected $primaryKey = 'id_kendaraan';
     public $timestamps = false;
 
     protected $fillable = [
-        'id_pengemudi',
+        'user_id',
         'no_plat',
         'merk',
         'model',
-        'tahun',
         'kapasitas_baterai',
     ];
 
     public function pengemudi(): BelongsTo
     {
-        return $this->belongsTo(Pengemudi::class, 'id_pengemudi', 'id_pengemudi');
+        return $this->belongsTo(Pengemudi::class, 'user_id', 'user_id');
     }
 
     public function tipeKonektors(): BelongsToMany
     {
         return $this->belongsToMany(
-            TipeKonektor::class,   // cek nama model di app/Models
-            'kendaraan_konektor',  // cek nama tabel penghubung di database
+            TipeKonektor::class,
+            'kendaraan_tipe_konektor',
             'id_kendaraan',
             'id_konektor'
         );

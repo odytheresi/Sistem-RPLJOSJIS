@@ -44,7 +44,7 @@ class User extends Authenticatable
     // BARU: profil pengemudi (tabel pengemudi, kolom user_id)
     public function pengemudi(): HasOne
     {
-        return $this->hasOne(Pengemudi::class, 'id_user', 'id_user');
+        return $this->hasOne(Pengemudi::class, 'user_id', 'id_user');
     }
 
     public function notifikasi(): HasMany

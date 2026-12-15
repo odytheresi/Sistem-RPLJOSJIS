@@ -110,25 +110,27 @@ Route::middleware(['auth', 'cekrole:pengemudi'])
         Route::get('/dashboard', function () {
             $userId = \Illuminate\Support\Facades\Auth::id();
 
-            $aktivitasTerakhir = \Illuminate\Support\Facades\DB::table('sesi_charger as s')
-                ->leftJoin('kendaraan as k', 's.id_kendaraan', '=', 'k.id_kendaraan')
-                ->leftJoin('charger as c', 's.id_charger', '=', 'c.id_charger')
-                ->leftJoin('charging_station as st', 'c.id_station', '=', 'st.id_station')
-                ->leftJoin('transaksi as t', 's.id_sesi', '=', 't.id_sesi')
-                ->where('s.id_user', $userId)
-                ->select(
-                    's.*',
-                    'k.merk',
-                    'k.model',
-                    'k.no_plat',
-                    'c.kd_charger',
-                    'st.nama_st',
-                    't.status_byr'
-                )
-                ->orderByDesc('s.wkt_mulai')
-                ->first();
+            
+        $aktivitasTerakhir = \Illuminate\Support\Facades\DB::table('sesi_charger as s')
+            ->leftJoin('kendaraans as k', 's.id_kendaraan', '=', 'k.id_kendaraan')
+            ->leftJoin('charger as c', 's.id_charger', '=', 'c.id_charger')
+            ->leftJoin('charging_station as st', 'c.id_station', '=', 'st.id_station')
+            ->leftJoin('transaksi as t', 's.id_sesi', '=', 't.id_sesi')
+            ->where('s.user_id', $userId)
+            ->select(
+                's.*',
+                'k.merk',
+                'k.model',
+                'k.no_plat',
+                'c.kd_charger',
+                'st.nama_st',
+                't.status_byr'
+            )
+            ->orderByDesc('s.wkt_mulai')
+            ->first();
 
-            $jumlahNotifikasi = \App\Models\Notifikasi::where('id_user', $userId)
+
+            $jumlahNotifikasi = \App\Models\Notifikasi::where('user_id', $userId)
                 ->where('status_baca', false)
                 ->count();
 
@@ -146,7 +148,12 @@ Route::middleware(['auth', 'cekrole:pengemudi'])
         Route::put('/profile', [PengemudiAuthController::class, 'updateProfile'])
             ->name('profile.update');
 
-        // Logout
+        // Logout Pengemudi
+        Route::get('/logout', function () {
+            return redirect()->route('pengemudi.dashboard')
+                ->with('info', 'Silakan gunakan tombol Logout untuk keluar.');
+        });
+
         Route::post('/logout', [PengemudiAuthController::class, 'logout'])
             ->name('logout');
 

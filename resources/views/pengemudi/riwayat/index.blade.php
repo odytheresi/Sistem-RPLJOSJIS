@@ -194,11 +194,11 @@
             {{-- TAB KELUHAN --}}
             <div id="tab-keluhan" class="tab-content">
                 @forelse ($keluhan as $item)
-                 @php
-                    $tglKirim   = data_get($item, 'created_at');
-                    $isiKeluhan = data_get($item, 'isi_keluhan');
-                    $balasan    = data_get($item, 'balasan');
-                    $tglBalas   = data_get($item, 'dibalas_at');
+                @php
+                    $tglKirim   = data_get($item, 'waktu_kirim');
+                    $isiKeluhan = data_get($item, 'isi_pengaduan');
+                    $balasan    = data_get($item, 'tanggapan');
+                    $tglBalas   = data_get($item, 'waktu_update');
                     $statusK    = data_get($item, 'status', 'menunggu');
                 @endphp
                   <div class="keluhan-card">

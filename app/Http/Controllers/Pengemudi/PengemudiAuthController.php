@@ -45,7 +45,12 @@ class PengemudiAuthController extends Controller
         $data = $request->validate([
             'nama_pengemudi' => 'required|string|max:100',
             'identifier'     => 'required|email|max:50|unique:user,identifier',
-            'no_hp'          => 'nullable|string|max:20',
+            'no_hp' => [
+                'required',
+                'string',
+                'max:20',
+                'regex:/^(?:0|62|\+62)8[1-9][0-9]{7,10}$/'
+            ],
             'no_sim'         => 'nullable|string|max:30',
             'password'       => $aturanPassword,
         ], [
@@ -55,6 +60,8 @@ class PengemudiAuthController extends Controller
             'password.min'         => 'Password minimal 6 karakter.',
             'password.confirmed'   => 'Konfirmasi password tidak cocok.',
             'nama_pengemudi.required' => 'Nama wajib diisi.',
+            'no_hp.required' => 'Nomor HP wajib diisi.',
+            'no_hp.regex' => 'Nomor HP tidak valid. Contoh: 081234567890.',
         ]);
 
         $role = Role::where('nma_role', 'pengemudi')->first();
@@ -77,11 +84,15 @@ class PengemudiAuthController extends Controller
                 'created_at'   => now(),
             ])->save();
 
-            Pengemudi::create([
-                'id_user'        => $user->id_user,
-                'nama_pengemudi' => $data['nama_pengemudi'],
-                'no_hp'          => $data['no_hp'] ?? null,
-                'no_sim'         => $data['no_sim'] ?? null,
+            DB::table('pengemudi')->insert([
+                'user_id' => $user->id_user,
+                'id_role' => $role->id_role,
+                'nma_user' => $data['nama_pengemudi'],
+                'no_hp' => $data['no_hp'],
+                'no_sim' => $data['no_sim'] ?? null,
+                'email' => $data['identifier'],
+                'pass' => $user->password,
+                'status' => 'aktif',
             ]);
         });
 
@@ -120,12 +131,19 @@ class PengemudiAuthController extends Controller
                 'sometimes', 'required', 'email', 'max:50',
                 Rule::unique('user', 'identifier')->ignore($user->id_user, 'id_user'),
             ],
-            'no_hp'    => 'nullable|string|max:20',
+            'no_hp' => [
+                'required',
+                'string',
+                'max:20',
+                'regex:/^(?:08[1-9][0-9]{7,10}|\+?628[1-9][0-9]{7,10})$/',
+            ],
             'no_sim'   => 'nullable|string|max:30',
             'password' => 'nullable|string|min:6',
         ], [
             'identifier.unique' => 'Email sudah dipakai akun lain.',
             'password.min'      => 'Password minimal 6 karakter.',
+            'no_hp.required' => 'Nomor HP wajib diisi.',
+            'no_hp.regex' => 'Format nomor HP tidak valid. Contoh: 081234567890.',
         ]);
 
         DB::transaction(function () use ($user, $pengemudi, $data) {
@@ -140,9 +158,11 @@ class PengemudiAuthController extends Controller
             $user->save();
 
             $pengemudi->update([
-                'nama_pengemudi' => $data['nama_pengemudi'],
-                'no_hp'          => $data['no_hp'] ?? null,
-                'no_sim'         => array_key_exists('no_sim', $data) ? $data['no_sim'] : $pengemudi->no_sim,
+                'nma_user' => $data['nama_pengemudi'],
+                'no_hp'    => $data['no_hp'] ?? null,
+                'no_sim'   => array_key_exists('no_sim', $data)
+                    ? $data['no_sim']
+                    : $pengemudi->no_sim,
             ]);
         });
 
@@ -155,19 +175,15 @@ class PengemudiAuthController extends Controller
     public function logout(Request $request)
     {
         $user = Auth::user();
-
         if ($user) {
             Audit_Log::catat('logout', null, 'User', (string) $user->id_user, $user->id_user);
-            $user->tokens()->delete();
         }
-
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
     }
-
     // ======================= BANTUAN =======================
     private function pengemudiLogin(): Pengemudi
     {

@@ -13,40 +13,43 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Pengemudi extends Model
 {
     protected $table = 'pengemudi';
-    protected $primaryKey = 'id_pengemudi';
+    protected $primaryKey = 'user_id';
+    public $timestamps = false;
 
     // Tabel punya created_at & updated_at, jadi timestamps dibiarkan aktif.
 
     protected $fillable = [
-        'id_user',
-        'nama_pengemudi',
+        'user_id',
+        'nma_user',
         'no_hp',
         'no_sim',
+        'email',
+        'pass',
+        'status',
     ];
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'id_user', 'id_user');
+        return $this->belongsTo(User::class, 'user_id', 'id_user');
     }
 
     public function kendaraan(): HasMany
     {
-        return $this->hasMany(Kendaraan::class, 'id_pengemudi', 'id_pengemudi');
+        return $this->hasMany(Kendaraan::class, 'user_id', 'user_id');
     }
 
     public function keluhan(): HasMany
     {
         return $this->hasMany(Keluhan::class, 'id_pengemudi', 'id_pengemudi');
     }
-
+    public function getNamaPengemudiAttribute(): ?string
+    {
+        return $this->attributes['nma_user'] ?? null;
+    }
     /*
      * Kompatibilitas sementara dengan view buatan teman yang masih memakai
      * $pengemudi->nma_user dan $pengemudi->email. Hapus kalau view sudah diganti.
      */
-    public function getNmaUserAttribute(): ?string
-    {
-        return $this->nama_pengemudi;
-    }
 
     public function getEmailAttribute(): ?string
     {

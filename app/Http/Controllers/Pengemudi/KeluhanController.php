@@ -10,22 +10,29 @@ use Illuminate\Support\Facades\DB;
 
 class KeluhanController extends Controller
 {
+    // Mengambil ID Pengemudi dari akun yang sedang login
     private function idPengemudi(): int
     {
-        $id = DB::table('pengemudi')->where('id_user', Auth::id())->value('id_pengemudi');
+        $id = Auth::id();
 
-        abort_unless($id, 403, 'Data pengemudi tidak ditemukan untuk akun ini.');
+        abort_unless(
+            $id && DB::table('pengemudi')->where('user_id', $id)->exists(),
+            403,
+            'Data pengemudi tidak ditemukan.'
+        );
 
         return (int) $id;
     }
 
-    // Menampilkan halaman keluhan dan riwayat
+    // Menampilkan halaman keluhan
     public function index()
     {
-        $idPengemudi = $this->idPengemudi();
+        $userId = $this->idPengemudi();
 
-        $keluhan = Keluhan::where('id_pengemudi', $idPengemudi)
-            ->orderByDesc('created_at')
+        // Riwayat keluhan milik Pengemudi yang login
+        $keluhan = DB::table('keluhan')
+            ->where('user_id', $userId)
+            ->orderByDesc('waktu_kirim')
             ->paginate(10);
 
         // Daftar stasiun aktif
@@ -33,18 +40,27 @@ class KeluhanController extends Controller
             ->whereRaw('LOWER(status) = ?', ['aktif'])
             ->get();
 
-        // Charger beserta konektor. Status charger tidak difilter:
-        // keluhan justru sering dikirim untuk charger yang rusak atau sedang diperbaiki.
+        // Daftar charger dan tipe konektor
         $chargers = DB::table('charger')
-            ->join('charging_station', 'charger.id_station', '=', 'charging_station.id_station')
-            ->join('tipe_konektor', 'charger.id_konektor', '=', 'tipe_konektor.id_konektor')
+            ->join(
+                'charging_station',
+                'charger.id_station',
+                '=',
+                'charging_station.id_station'
+            )
+            ->join(
+                'tipe_konektor',
+                'charger.id_konektor',
+                '=',
+                'tipe_konektor.id_konektor'
+            )
             ->whereRaw('LOWER(charging_station.status) = ?', ['aktif'])
             ->select(
                 'charger.id_charger',
                 'charger.id_station',
                 'charger.kd_charger',
                 'charger.daya_maks',
-                'tipe_konektor.nama_konektor as nm_konektor',
+                'tipe_konektor.nm_konektor as nama_konektor',
                 'tipe_konektor.jenis_charging'
             )
             ->get();
@@ -59,36 +75,40 @@ class KeluhanController extends Controller
     // Menyimpan keluhan baru
     public function store(Request $request)
     {
-        $idPengemudi = $this->idPengemudi();
+        $userId = $this->idPengemudi();
 
-        $request->validate([
-            'id_station'    => 'required|exists:charging_station,id_station',
-            'id_charger'    => 'required|exists:charger,id_charger',
+        $validated = $request->validate([
+            'id_station' => 'required|exists:charging_station,id_station',
+            'id_charger' => 'required|exists:charger,id_charger',
             'isi_pengaduan' => 'required|string',
         ], [
-            'id_station.required'    => 'Lokasi stasiun harus dipilih.',
-            'id_charger.required'    => 'Jenis charger harus dipilih.',
+            'id_station.required' => 'Lokasi stasiun harus dipilih.',
+            'id_charger.required' => 'Charger harus dipilih.',
             'isi_pengaduan.required' => 'Isi keluhan harus diisi.',
         ]);
 
-        // Pastikan charger memang milik stasiun yang dipilih
+        // Memastikan charger sesuai dengan stasiun pilihan
         $chargerValid = DB::table('charger')
-            ->where('id_charger', $request->id_charger)
-            ->where('id_station', $request->id_station)
+            ->where('id_charger', $validated['id_charger'])
+            ->where('id_station', $validated['id_station'])
             ->exists();
 
         if (! $chargerValid) {
             return back()
                 ->withInput()
-                ->withErrors(['id_charger' => 'Charger tidak sesuai dengan stasiun yang dipilih.']);
+                ->withErrors([
+                    'id_charger' => 'Charger tidak sesuai dengan stasiun yang dipilih.'
+                ]);
         }
 
-        Keluhan::create([
-            'id_pengemudi' => $idPengemudi,
-            'id_station'   => $request->id_station,
-            'id_charger'   => $request->id_charger,
-            'isi_keluhan'  => $request->isi_pengaduan,
-            'status'       => 'menunggu',
+        // Menyimpan keluhan sesuai struktur tabel database
+        DB::table('keluhan')->insert([
+            'user_id' => $userId,
+            'id_station' => $validated['id_station'],
+            'id_charger' => $validated['id_charger'],
+            'subjek' => 'Keluhan Stasiun',
+            'isi_pengaduan' => $validated['isi_pengaduan'],
+            'status' => 'menunggu',
         ]);
 
         return redirect()

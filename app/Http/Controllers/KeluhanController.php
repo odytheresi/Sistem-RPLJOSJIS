@@ -19,7 +19,7 @@ class KeluhanController extends Controller
 
         $keluhan = Keluhan::with('station')
             ->whereHas('station', fn ($q) => $q->where('id_operator', $op->id_operator))
-            ->latest()
+            ->latest('waktu_kirim')
             ->get();
 
         return view('operator.keluhan.index', compact('keluhan'));
@@ -37,12 +37,30 @@ class KeluhanController extends Controller
     public function updateStatus(Request $request, Keluhan $keluhan): RedirectResponse
     {
         $this->checkOwner($keluhan, $this->currentOperator());
-
         $validated = $request->validate([
             'status' => ['required', 'in:menunggu,diproses,selesai,ditolak'],
         ]);
 
-        $keluhan->update(['status' => $validated['status']]);
+        $statusLama = $keluhan->status;
+        $statusBaru = $validated['status'];
+
+        DB::transaction(function () use ($keluhan, $statusLama, $statusBaru) {
+            $keluhan->update([
+                'status' => $statusBaru,
+            ]);
+
+            if ($statusLama !== $statusBaru) {
+                Notifikasi::create([
+                    'user_id' => $keluhan->user_id,
+                    'jenis' => 'keluhan',
+                    'judul' => 'Status Keluhan Diperbarui',
+                    'isi' => 'Status keluhan #' . $keluhan->id_keluhan .
+                        ' berubah menjadi ' . $statusBaru . '.',
+                    'status_baca' => false,
+                    'waktu' => now(),
+                ]);
+            }
+        });
 
         return back()->with('success', 'Status keluhan berhasil diperbarui.');
     }

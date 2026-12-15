@@ -29,14 +29,13 @@ class AuthController extends Controller
      */
     private function urlByRole(User $user): ?string
     {
-        return match ($user->role?->nma_role) {
+        return match (strtolower(trim($user->role?->nma_role ?? ''))) {
             'admin'     => '/admin/dashboard',
             'operator'  => route('operator.dashboard', [], false),
             'pengemudi' => route('pengemudi.dashboard'),
             default     => null,
         };
     }
-
     private function redirectByRole(User $user)
     {
         $url = $this->urlByRole($user);
@@ -74,7 +73,7 @@ class AuthController extends Controller
             'password'   => 'required|string',
         ]);
 
-        $user = User::with(['role.hakAkses', 'admin'])
+        $user = User::with(['role'])
             ->where('identifier', trim($data['identifier']))
             ->first();
 

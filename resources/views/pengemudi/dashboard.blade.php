@@ -57,12 +57,17 @@
             && preg_match('/^(nama|nm_|name$|username$)/i', (string) $kolom)
     );
 
-    $nama = $namaPengemudi ?? $cariNama($pengemudi) ?? $cariNama($user) ?? 'Pengemudi';
+    $nama = $namaPengemudi
+        ?? $pengemudi?->nma_user
+        ?? $cariNama($user)
+        ?? 'Pengemudi';
 
     // Kendaraan terbaru milik pengemudi yang login
     $mobil = $pengemudi
-        ? \App\Models\Kendaraan::where('id_pengemudi', $pengemudi->id_pengemudi)->orderByDesc('id_kendaraan')->first()
-        : null;
+    ? \App\Models\Kendaraan::where('user_id', $user->id_user)
+        ->orderByDesc('id_kendaraan')
+        ->first()
+    : null;
 @endphp
 <div class="phone">
     <div class="screen">

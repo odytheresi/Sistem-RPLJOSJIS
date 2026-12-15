@@ -12,17 +12,24 @@ class Keluhan extends Model
 
     protected $primaryKey = 'id_keluhan';
 
+    // Tabel tidak menggunakan created_at dan updated_at.
+    public $timestamps = false;
+
     protected $fillable = [
-        'id_pengemudi',
+        'user_id',
         'id_station',
         'id_charger',
-        'id_sesi',
-        'isi_keluhan',
+        'jenis',
+        'subjek',
+        'isi_pengaduan',
         'status',
+        'tanggapan',
+        'waktu_update',
     ];
 
     protected $casts = [
-        'dibalas_at' => 'datetime',
+        'waktu_kirim' => 'datetime',
+        'waktu_update' => 'datetime',
     ];
 
     public function station(): BelongsTo
@@ -41,29 +48,5 @@ class Keluhan extends Model
             'id_keluhan',
             'id_keluhan'
         );
-    }
-
-    /*
-     * Kompatibilitas untuk view pengemudi yang masih memakai nama kolom lama
-     * (waktu_kirim, isi_pengaduan, jenis, subjek). Hapus kalau view sudah diganti.
-     */
-    public function getWaktuKirimAttribute()
-    {
-        return $this->created_at;
-    }
-
-    public function getIsiPengaduanAttribute(): ?string
-    {
-        return $this->isi_keluhan;
-    }
-
-    public function getJenisAttribute(): string
-    {
-        return 'keluhan';
-    }
-
-    public function getSubjekAttribute(): string
-    {
-        return 'Keluhan Stasiun';
     }
 }
