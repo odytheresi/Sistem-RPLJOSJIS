@@ -13,7 +13,7 @@ use Illuminate\View\View;
 
 class PerbaikanController extends Controller
 {
-    public function index(): View
+        public function index(): View
     {
         $this->currentOperator();
 
@@ -25,9 +25,17 @@ class PerbaikanController extends Controller
             ->latest('tgl_jadwal')
             ->get();
 
+        // Data maintenance yang baru ditambah/diedit dinaikkan ke posisi paling atas
+        $sorot = session('sorot');
+        if ($sorot) {
+            $perbaikan = $perbaikan
+                ->sortBy(fn ($p) => (string) $p->getKey() === (string) $sorot ? 0 : 1)
+                ->values();
+        }
+
         return view(
             'operator.perbaikan.index',
-            compact('perbaikan')
+            compact('perbaikan', 'sorot')
         );
     }
 

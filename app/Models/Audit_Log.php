@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
 class Audit_Log extends Model
@@ -14,6 +16,12 @@ class Audit_Log extends Model
 
     protected $fillable = ['id_user', 'aktivitas', 'entitas_terkait', 'id_referensi', 'waktu', 'keterangan'];
     protected $casts = ['waktu' => 'datetime'];
+
+    // Format tanggal yang dikirim ke tampilan
+    protected function serializeDate(DateTimeInterface $date): string
+    {
+        return Carbon::instance($date)->timezone('Asia/Jakarta')->format('d-m-Y H:i') . ' WIB';
+    }
 
     public function user(): BelongsTo
     {

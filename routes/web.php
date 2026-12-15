@@ -181,8 +181,8 @@ Route::middleware(['auth', 'sesi.aktif', 'cekrole:pengemudi'])
         Route::get('/riwayat', [RiwayatController::class, 'index'])->name('riwayat.index');
 
         // Lokasi charging station (read-only, memakai method lokasi() di ChargingStationController)
-        Route::get('/location', [ChargingStationController::class, 'lokasi'])->name('location.index');
-
+       Route::get('/operator/lokasi_stasiun', [ChargingStationController::class, 'lokasiStasiun'])
+         ->name('operator.lokasi_stasiun');
         // Daftar charging station beserta charger dan konektornya
         Route::get('/station', [StationController::class, 'index'])->name('station.index');
 

@@ -25,6 +25,7 @@ class AdminController extends Controller
             'entitas_terkait' => $entitas,
             'id_referensi'    => (string) $idRef,
             'keterangan'      => $ket,
+            'waktu'           => now(),
         ]);
     }
 
@@ -182,6 +183,7 @@ class AdminController extends Controller
                 'sesi_per_bulan'         => $sesiPerBulan,
                 'pendapatan_per_stasiun' => $pendapatan,
                 'total_pendapatan'       => (float) $pendapatan->sum('total_pendapatan'),
+                'total_transaksi'        => (int) $pendapatan->sum('jumlah_transaksi'),
                 'kerusakan'              => $kerusakan,
 
                 'total_aktivitas' => $log()->count(),
@@ -237,7 +239,11 @@ class AdminController extends Controller
             $q->whereDate('waktu', '<=', $request->sampai);
         }
         if ($request->filled('tanggal')) {
-            $q->whereDate('waktu', $request->tanggal);
+            $hari = Carbon::parse($request->tanggal, 'Asia/Jakarta');
+            $q->whereBetween('waktu', [
+                $hari->copy()->startOfDay()->setTimezone(config('app.timezone')),
+                $hari->copy()->endOfDay()->setTimezone(config('app.timezone')),
+            ]);
         }   
 
         return response()->json($q->paginate(20));
